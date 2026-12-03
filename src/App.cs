@@ -244,8 +244,13 @@ namespace EqWin
             // Sudut membulat Windows 11; di Windows 10 panggilan ini diabaikan.
             int round = 2;
             DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
+            // Tanpa ini DWM kadang menggambar bilah judul bawaan di atas header buatan sendiri.
+            int noFrame = 1;
+            DwmSetWindowAttribute(Handle, 2, ref noFrame, sizeof(int));
+            SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
         }
 
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int cx, uint flags);
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, int modifiers, int key);
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
         // Ctrl+Alt+ E, PageUp, PageDown, Home, End.
@@ -1401,7 +1406,8 @@ namespace EqWin
             using (var key = hklm.OpenSubKey(@"SOFTWARE\EqualizerAPO"))
             {
                 var dir = key == null ? null : key.GetValue(value) as string;
-                return dir != null && Directory.Exists(dir) ? dir : null;
+                var install = key == null ? null : key.GetValue("InstallPath") as string;
+                return dir != null && Directory.Exists(dir) && ApoConfig.EngineInstalled(install) ? dir : null;
             }
         }
 

@@ -524,6 +524,13 @@ static class Tests
         Check(parsed[2].Type == "HPQ" && parsed[3].Freq == 20000 && parsed[3].Gain == 24 && parsed[3].Q == 0.1, "impor: tanpa Q dan dibatasi");
         Check(ApoText.Parse("GraphicEQ: 20 -1; 21 -2", out skipped).Count == 0 && skipped == 1, "impor: GraphicEQ ditolak");
 
+        var fakeApo = Path.Combine(Path.GetTempPath(), "eqwin-apo-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(fakeApo, "config"));
+        Check(!ApoConfig.EngineInstalled(fakeApo) && !ApoConfig.EngineInstalled(null) && !ApoConfig.EngineInstalled(""), "APO: folder config saja bukan APO terpasang");
+        File.WriteAllText(Path.Combine(fakeApo, "EqualizerAPO.dll"), "x");
+        Check(ApoConfig.EngineInstalled(fakeApo), "APO: terdeteksi bila DLL ada");
+        Directory.Delete(fakeApo, true);
+
         var gfx = ApoText.ParseGraphic("Preamp: -3 dB\r\nGraphicEQ: 20 0; 1000 -6; 16000 6; 20000 99");
         Check(gfx != null && gfx.Length == 10 && gfx[5] == -6 && gfx[0] < 0 && gfx[0] > -1 && gfx[9] == 6, "GraphicEQ: dicuplik ke Advanced");
         Check(gfx[2] > -6 && gfx[2] < 0 && gfx[7] > -6 && gfx[7] < 6, "GraphicEQ: interpolasi di antara titik");

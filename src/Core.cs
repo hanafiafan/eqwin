@@ -660,6 +660,12 @@ namespace EqWin
 
     public static class ApoConfig
     {
+        // Registri dan folder config bisa tersisa setelah APO dicopot; yang menentukan adalah DLL mesinnya.
+        public static bool EngineInstalled(string installPath)
+        {
+            return !string.IsNullOrEmpty(installPath) && File.Exists(Path.Combine(installPath, "EqualizerAPO.dll"));
+        }
+
         public const string FileName = "eqwin.txt";
         const string IncludeLine = "Include: " + FileName;
         public const string DisabledPrefix = "# [dinonaktifkan EqWin] ";

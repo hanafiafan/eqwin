@@ -52,7 +52,7 @@ namespace EqWin
 
         static void Install()
         {
-            bool hasApo = ApoValue("InstallPath") != null;
+            bool hasApo = ApoConfig.EngineInstalled(ApoValue("InstallPath"));
             var plan = "Yang akan dipasang:\n\n- EqWin di " + Dir + " (dengan pintasan di Start Menu)\n" +
                 (hasApo ? "- Equalizer APO sudah ada, dilewati\n"
                         : "- Equalizer APO 1.4.2 (GPL, oleh Jonas Thedering)\n\n" +
@@ -94,7 +94,7 @@ namespace EqWin
                         throw new InvalidOperationException("File installer Equalizer APO tidak cocok. Dibatalkan.");
                 using (var process = Process.Start(apo)) process.WaitForExit();
                 File.Delete(apo);
-                if (ApoValue("InstallPath") == null)
+                if (!ApoConfig.EngineInstalled(ApoValue("InstallPath")))
                     throw new InvalidOperationException("EqWin terpasang, tetapi Equalizer APO belum. Jalankan setup ini lagi.");
             }
 

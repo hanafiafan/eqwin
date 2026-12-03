@@ -4,6 +4,8 @@
 
 - Impor EQ kini membaca berkas GraphicEQ (dicuplik ke 10 band Advanced).
 - Menu → Cari profil AutoEq (online): cari headphone, pilih, profilnya langsung diimpor ke Expert.
+- Perbaikan: EqWin dan installer kini memeriksa DLL Equalizer APO, bukan hanya registri; sisa registri setelah APO dicopot tidak lagi dianggap "terpasang".
+- Perbaikan: bilah judul bawaan Windows tidak lagi menimpa header di sebagian peluncuran.
 
 ## 2.1.0
 
