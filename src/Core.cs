@@ -98,6 +98,33 @@ namespace EqWin
             return list;
         }
 
+        // Preset yang nilainya sama dengan pengaturan sekarang; "prefer" menang bila ada beberapa.
+        public Preset Match(Settings s, string prefer)
+        {
+            var found = PresetsFor(s.Mode).FindAll(p => Same(p, s));
+            return found.Find(p => p.Name == prefer) ?? (found.Count > 0 ? found[0] : null);
+        }
+
+        static bool Same(Preset p, Settings s)
+        {
+            if (s.Mode != EqMode.Parametric)
+            {
+                var now = s.Mode == EqMode.Basic ? s.Basic : s.Advanced;
+                var saved = Fit(p.Gains, now.Length);
+                for (int i = 0; i < now.Length; i++) if (Math.Abs(now[i] - saved[i]) > 0.01) return false;
+                return true;
+            }
+            var bands = p.Bands ?? new List<Band>();
+            if (bands.Count != s.Parametric.Count) return false;
+            for (int i = 0; i < bands.Count; i++)
+            {
+                Band a = bands[i], b = s.Parametric[i];
+                if (a.Enabled != b.Enabled || a.Type != b.Type || Math.Abs(a.Freq - b.Freq) > 0.01 ||
+                    Math.Abs(a.Gain - b.Gain) > 0.01 || Math.Abs(a.Q - b.Q) > 0.001) return false;
+            }
+            return true;
+        }
+
         public static double[] Fit(double[] a, int n)
         {
             var r = new double[n];

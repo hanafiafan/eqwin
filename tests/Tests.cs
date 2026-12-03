@@ -18,6 +18,19 @@ static class Tests
 
     static bool Near(double a, double b) { return Math.Abs(a - b) < 0.1; }
 
+    // Panel bergulir boleh punya isi lebih lebar daripada tampilannya.
+    static bool Inside(Control parent)
+    {
+        var scroll = parent as ScrollableControl;
+        foreach (Control c in parent.Controls)
+        {
+            bool scrolls = scroll != null && scroll.AutoScroll && !(parent is Form);
+            if (!scrolls && c.Visible && (c.Left < 0 || c.Top < 0 || c.Right > parent.Width + 1 || c.Bottom > parent.Height + 1)) return false;
+            if (!Inside(c)) return false;
+        }
+        return true;
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -121,6 +134,18 @@ static class Tests
         mine.Presets.Clear();
         Check(mine.PresetsFor(EqMode.Basic).Exists(x => x.Name == "Rock"), "bawaan kembali setelah preset pengguna dihapus");
 
+        var now = new Settings();
+        var presets = new Store();
+        Check(presets.Match(now, "").Name == "Flat", "pengaturan rata dikenali sebagai Flat");
+        now.Basic = new[] { 4.0, -1, 3 };
+        Check(presets.Match(now, "").Name == "Rock", "preset dikenali dari nilainya");
+        now.Basic[0] = 4.5;
+        Check(presets.Match(now, "Rock") == null, "preset yang diubah tidak lagi cocok");
+        now.Mode = EqMode.Parametric;
+        Check(presets.Match(now, "") == null, "Expert kosong tanpa preset");
+        now.Parametric.Add(new Band("PK", 7000, -5, 3));
+        Check(presets.Match(now, "").Name == "Kurangi Desis (S)", "preset Expert dikenali");
+
         // UI: bangun jendela, render ke gambar, tutup, pastikan konfigurasi tertulis.
         var ui = Path.Combine(dir, "ui");
         Directory.CreateDirectory(ui);
@@ -154,6 +179,25 @@ static class Tests
             Check(File.ReadAllText(Path.Combine(ui, "eqwin.txt")).Contains("Filter 1:"), "UI menulis config " + mode);
         }
         Check(Store.Load(Path.Combine(ui, "settings.json")).Settings.Advanced[0] == 6, "UI tidak merusak pengaturan");
+
+        // Layar 150%: dipaksa lewat Theme.Scale agar bisa diperiksa di layar 100%.
+        Theme.Scale = 1.5f;
+        foreach (var mode in new[] { EqMode.Advanced, EqMode.Basic, EqMode.Parametric })
+        {
+            var st = Store.Load(Path.Combine(ui, "settings.json"));
+            st.Settings.Mode = mode;
+            st.Save(Path.Combine(ui, "settings.json"));
+            using (var form = new MainForm(Path.Combine(ui, "settings.json"), ui))
+            {
+                form.Show();
+                Application.DoEvents();
+                Check(form.Width == 1500 && form.Height == 960, "ukuran 150% " + mode + " " + form.Size);
+                Check(Inside(form), "kontrol tidak keluar dari induknya 150% " + mode);
+                if (args.Length > 0) form.Snapshot(Path.Combine(args[0], "eqwin-150-" + mode + ".png"));
+                form.Close();
+            }
+        }
+        Theme.Scale = 1;
 
         Directory.Delete(dir, true);
         Console.WriteLine((total - failed) + "/" + total + " tes lulus");

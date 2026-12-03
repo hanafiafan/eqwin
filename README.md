@@ -10,6 +10,9 @@ Jalankan `bin\EqWinSetup.exe` (butuh admin). Equalizer APO sudah disertakan di d
 Setelah restart, buka EqWin dari Start Menu dan klik **Hubungkan**. Copot lewat Settings > Apps > EqWin.
 Bila membagikan installer ini, sertakan juga `third_party/EqualizerAPO/EqualizerAPO-src-1.4.2.zip` (syarat GPL).
 
+Tampilan mengikuti skala layar Windows (diperkecil bila jendela tidak muat). Bila skala diubah saat
+EqWin berjalan, tutup lalu buka lagi.
+
 ## Pemakaian manual (tanpa installer)
 
 1. Pasang Equalizer APO. Di jendela Configurator, centang perangkat output Anda, lalu restart.
@@ -22,6 +25,9 @@ hilangkan centang **Equalizer aktif** untuk mematikannya.
 Pengaturan dan preset: `%APPDATA%\EqWin\settings.json`.
 
 ## Fitur
+
+Versi 1.1.0: tampilan baru, ikon aplikasi, indikator status berwarna, petunjuk saat kursor diarahkan,
+dan nama preset yang sedang dipakai ditampilkan (diberi tanda **diubah** bila nilainya digeser).
 
 Volume 0–200%, balance, EQ Basic (bass/mid/treble), 10 band, parametric, preset,
 pilihan perangkat yang dikenai EQ, grafik respons, pencegah clipping.

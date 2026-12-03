@@ -73,7 +73,9 @@ namespace EqWin
             using (var key = hklm.CreateSubKey(UninstallKey))
             {
                 key.SetValue("DisplayName", "EqWin");
-                key.SetValue("DisplayVersion", "1.0.0");
+                key.SetValue("DisplayVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+                key.SetValue("DisplayIcon", Path.Combine(Dir, "EqWin.exe"));
+                key.SetValue("Publisher", "hanafiafan");
                 key.SetValue("InstallLocation", Dir);
                 key.SetValue("UninstallString", "\"" + uninstaller + "\" /uninstall");
                 key.SetValue("NoModify", 1, RegistryValueKind.DWord);

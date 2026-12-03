@@ -59,16 +59,19 @@ namespace EqWin
 
         Toggle enabled;
         Knob volume, balance;
-        Label volumeValue, boostValue, leftValue, rightValue, preampValue, status;
+        Pill volumeValue, boostValue, leftValue, rightValue, preampValue;
+        Label status;
         FlatBtn noClip, device, preset, connect, addBand;
+        Label statusTitle;
+        Dot statusDot;
+        readonly ToolTip tips = new ToolTip();
         readonly FlatBtn[] modeTabs = new FlatBtn[3];
         ResponseGraph graph;
         Panel strips;
         List<Device> devices;
         string presetName = "";
 
-        static readonly Font Small = new Font("Segoe UI", 8f);
-        static readonly Font Normal = new Font("Segoe UI", 9f);
+        static Font Small, Normal, Heading;
 
         public MainForm(string dataFile, string apoDir)
         {
@@ -77,15 +80,20 @@ namespace EqWin
             store = Store.Load(dataFile);
 
             Text = "EqWin";
+            Small = Theme.MakeFont(8);
+            Normal = Theme.MakeFont(9);
+            Heading = Theme.MakeFont(8, true);
+            AutoScaleMode = AutoScaleMode.None;
             Font = Normal;
             BackColor = Theme.Back;
             ForeColor = Theme.Text;
             FormBorderStyle = FormBorderStyle.None;
-            ClientSize = new Size(1000, 640);
+            ClientSize = new Size(Theme.S(1000), Theme.S(640));
             StartPosition = FormStartPosition.CenterScreen;
             DoubleBuffered = true;
             menu.Renderer = new ToolStripProfessionalRenderer(new DarkColors());
             menu.ShowImageMargin = false;
+            Icon = AppIcon();
 
             devices = Device.List();
             BuildUi();
@@ -95,6 +103,14 @@ namespace EqWin
             FormClosing += delegate { debounce.Stop(); Apply(); if (tray != null) tray.Dispose(); };
             Apply();
         }
+
+        static Icon AppIcon()
+        {
+            using (var stream = typeof(MainForm).Assembly.GetManifestResourceStream("EqWin.ico"))
+                return stream == null ? SystemIcons.Application : new Icon(stream, SystemInformation.SmallIconSize);
+        }
+
+        public static string Version { get { return typeof(MainForm).Assembly.GetName().Version.ToString(3); } }
 
         // Jendela tanpa bingkai tetap bisa diminimize lewat taskbar.
         protected override CreateParams CreateParams
@@ -106,7 +122,10 @@ namespace EqWin
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
-            Size = new Size(1000, 640);
+            Size = new Size(Theme.S(1000), Theme.S(640));
+            // Sudut membulat Windows 11; di Windows 10 panggilan ini diabaikan.
+            int round = 2;
+            DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
         }
 
         protected override void OnResize(EventArgs e)
@@ -115,6 +134,7 @@ namespace EqWin
             if (WindowState == FormWindowState.Minimized && tray != null) Hide();
         }
 
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attribute, ref int value, int size);
         [DllImport("user32.dll")] static extern bool ReleaseCapture();
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
 
@@ -127,7 +147,7 @@ namespace EqWin
 
         static T Add<T>(Control parent, T c, int x, int y, int w, int h) where T : Control
         {
-            c.SetBounds(x, y, w, h);
+            c.SetBounds(Theme.S(x), Theme.S(y), Theme.S(w), Theme.S(h));
             parent.Controls.Add(c);
             return c;
         }
@@ -137,11 +157,16 @@ namespace EqWin
             return Add(parent, new Label { Text = text, TextAlign = ContentAlignment.MiddleCenter, BackColor = Color.Transparent, UseMnemonic = false }, x, y, w, h);
         }
 
-        static Label Box(Control parent, int x, int y, int w)
+        static Pill Box(Control parent, int x, int y, int w)
         {
-            var l = Text_(parent, "", x, y, w, 18);
-            l.BackColor = Theme.Field;
-            l.Font = Small;
+            return Add(parent, new Pill { Font = Small }, x, y, w, 20);
+        }
+
+        static Label Caption(Control parent, string text, int x, int y, int w)
+        {
+            var l = Text_(parent, text.ToUpperInvariant(), x, y, w, 18);
+            l.Font = Heading;
+            l.ForeColor = Theme.Dim;
             return l;
         }
 
@@ -152,85 +177,118 @@ namespace EqWin
             return b;
         }
 
+        FlatBtn Tool(Control parent, string text, string tip, int x, int y, int w, int h, Action click)
+        {
+            var b = Button_(parent, text, x, y, w, h, click);
+            b.AccessibleName = tip;
+            tips.SetToolTip(b, tip);
+            return b;
+        }
+
         void BuildUi()
         {
             // Bilah judul
-            var title = Add(this, new Card(), 0, 0, 1000, 34);
+            var title = Add(this, new Card { Border = false }, 0, 0, 1000, 42);
             title.BackColor = Theme.Back;
             title.MouseDown += Drag;
-            Button_(title, "✕", 8, 6, 26, 22, Close).AccessibleName = "Tutup";
-            Button_(title, "–", 38, 6, 26, 22, delegate { WindowState = FormWindowState.Minimized; }).AccessibleName = "Minimize";
-            enabled = Add(title, new Toggle { AccessibleName = "Equalizer aktif" }, 78, 6, 44, 22);
-            var name = Text_(title, "EqWin", 430, 4, 140, 26);
-            name.Font = new Font("Segoe UI Semibold", 11f);
+            Tool(title, "✕", "Tutup", 10, 9, 28, 24, Close).Fill = Color.Transparent;
+            Tool(title, "–", "Minimize ke tray", 40, 9, 28, 24, delegate { WindowState = FormWindowState.Minimized; }).Fill = Color.Transparent;
+            enabled = Add(title, new Toggle { AccessibleName = "Equalizer aktif" }, 82, 10, 42, 22);
+            tips.SetToolTip(enabled, "Aktifkan / matikan equalizer");
+            var mark = Add(title, new LogoMark(), 457, 11, 20, 20);
+            mark.MouseDown += Drag;
+            var name = Text_(title, "EqWin", 480, 8, 64, 26);
+            name.Font = Theme.MakeFont(12, true);
             name.MouseDown += Drag;
-            Button_(title, "Suara Windows", 874, 6, 118, 22, delegate { Open("ms-settings:sound"); });
+            Tool(title, "Suara Windows", "Buka pengaturan suara Windows", 842, 9, 112, 24, delegate { Open("ms-settings:sound"); });
+            Tool(title, "?", "Tentang EqWin", 962, 9, 28, 24, About);
 
             // Kolom kiri
-            var vol = Add(this, new Card(), 8, 36, 148, 150);
-            Text_(vol, "Volume", 0, 6, 148, 20);
-            volume = Add(vol, new Knob { Min = 0, Max = 200, Default = 100, Step = 1, AccessibleName = "Volume" }, 44, 32, 60, 60);
-            Text_(vol, "Volume", 6, 100, 66, 18).Font = Small;
-            Text_(vol, "Boost", 76, 100, 66, 18).Font = Small;
-            volumeValue = Box(vol, 14, 122, 50);
-            boostValue = Box(vol, 84, 122, 50);
+            var vol = Add(this, new Card(), 8, 44, 145, 152);
+            Caption(vol, "Volume", 0, 10, 145);
+            volume = Add(vol, new Knob { Min = 0, Max = 200, Default = 100, Step = 1, WarnAbove = 100, AccessibleName = "Volume" }, 40, 32, 66, 66);
+            Text_(vol, "Volume", 8, 102, 62, 18).Font = Small;
+            Text_(vol, "Boost", 75, 102, 62, 18).Font = Small;
+            volumeValue = Box(vol, 14, 122, 52);
+            boostValue = Box(vol, 79, 122, 52);
 
-            var bal = Add(this, new Card(), 158, 36, 148, 150);
-            Text_(bal, "Balance", 0, 6, 148, 20);
-            balance = Add(bal, new Knob { Min = -100, Max = 100, Default = 0, Step = 1, AccessibleName = "Balance" }, 44, 32, 60, 60);
-            Text_(bal, "Kiri", 6, 100, 66, 18).Font = Small;
-            Text_(bal, "Kanan", 76, 100, 66, 18).Font = Small;
-            leftValue = Box(bal, 14, 122, 50);
-            rightValue = Box(bal, 84, 122, 50);
+            var bal = Add(this, new Card(), 161, 44, 145, 152);
+            Caption(bal, "Balance", 0, 10, 145);
+            balance = Add(bal, new Knob { Min = -100, Max = 100, Default = 0, Step = 1, AccessibleName = "Balance" }, 40, 32, 66, 66);
+            Text_(bal, "Kiri", 8, 102, 62, 18).Font = Small;
+            Text_(bal, "Kanan", 75, 102, 62, 18).Font = Small;
+            leftValue = Box(bal, 14, 122, 52);
+            rightValue = Box(bal, 79, 122, 52);
 
-            var pre = Add(this, new Card(), 8, 188, 298, 104);
-            Text_(pre, "Preamp", 0, 6, 298, 20);
+            var pre = Add(this, new Card(), 8, 204, 298, 96);
+            Caption(pre, "Preamp", 0, 10, 298);
             noClip = Button_(pre, "", 14, 36, 22, 22, null);
             noClip.Icon = "check";
             noClip.AccessibleName = "Cegah clipping";
             noClip.Click += delegate { noClip.Checked = !noClip.Checked; noClip.Invalidate(); Changed(); };
-            Add(pre, new Label { Text = "Cegah clipping (otomatis)", TextAlign = ContentAlignment.MiddleLeft }, 44, 36, 170, 22);
-            preampValue = Box(pre, 224, 38, 60);
-            Text_(pre, "Klik ganda knob atau fader untuk reset", 0, 70, 298, 20).ForeColor = Theme.Dim;
+            tips.SetToolTip(noClip, "Turunkan preamp otomatis supaya penguatan EQ tidak membuat suara pecah");
+            Add(pre, new Label { Text = "Cegah clipping (otomatis)", TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.Transparent }, 42, 36, 170, 22);
+            preampValue = Box(pre, 224, 37, 60);
+            Text_(pre, "Klik ganda knob atau fader untuk reset", 8, 68, 282, 18).ForeColor = Theme.Dim;
 
-            var info = Add(this, new Card(), 8, 294, 298, 280);
-            Text_(info, "Status", 0, 6, 298, 20);
-            status = Text_(info, "", 14, 40, 270, 120);
-            connect = Button_(info, "", 74, 180, 150, 30, Connect);
+            var info = Add(this, new Card(), 8, 308, 298, 256);
+            Caption(info, "Status", 0, 10, 298);
+            statusDot = Add(info, new Dot { AccessibleName = "Indikator status" }, 129, 40, 40, 40);
+            statusTitle = Text_(info, "", 12, 88, 274, 24);
+            statusTitle.Font = Theme.MakeFont(11, true);
+            status = Text_(info, "", 20, 116, 258, 76);
+            status.ForeColor = Theme.Dim;
+            connect = Button_(info, "", 69, 204, 160, 34, Connect);
+            connect.Primary = true;
+            connect.Font = Theme.MakeFont(9.5f, true);
 
-            var output = Add(this, new Card(), 8, 576, 298, 56);
-            Button_(output, "↺", 10, 13, 32, 30, ResetEq).AccessibleName = "Reset EQ";
-            device = Button_(output, "", 48, 13, 240, 30, PickDevice);
+            var output = Add(this, new Card(), 8, 572, 298, 60);
+            Tool(output, "↺", "Reset EQ", 12, 14, 34, 32, ResetEq);
+            device = Button_(output, "", 52, 14, 234, 32, PickDevice);
             device.Icon = "down";
+            tips.SetToolTip(device, "Perangkat output yang dikenai EQ");
 
             // Kolom kanan
-            var eq = Add(this, new Card(), 308, 36, 684, 596);
-            Text_(eq, "EQ:", 200, 8, 40, 28);
+            var eq = Add(this, new Card(), 314, 44, 678, 588);
+            var tabs = Add(eq, new Card { Outer = Theme.Panel, BackColor = Theme.Field }, 189, 10, 300, 32);
             var tabNames = new[] { "Basic", "Advanced", "Expert" };
             for (int i = 0; i < 3; i++)
             {
                 var mode = (EqMode)i;
-                modeTabs[i] = Button_(eq, tabNames[i], 244 + i * 92, 8, 88, 28, delegate { SetMode(mode); });
-                modeTabs[i].Fill = Theme.Panel;
+                modeTabs[i] = Button_(tabs, tabNames[i], 3 + i * 98, 3, 98, 26, delegate { SetMode(mode); });
+                modeTabs[i].Fill = Color.Transparent;
             }
-            Button_(eq, "–", 8, 42, 32, 28, DeletePreset).AccessibleName = "Hapus preset";
-            preset = Button_(eq, "", 46, 42, 592, 28, PickPreset);
+            Tool(eq, "–", "Hapus preset", 8, 50, 34, 30, DeletePreset);
+            preset = Button_(eq, "", 48, 50, 582, 30, PickPreset);
             preset.Icon = "down";
-            Button_(eq, "+", 644, 42, 32, 28, SavePreset).AccessibleName = "Simpan preset";
-            graph = Add(eq, new ResponseGraph { Font = new Font("Segoe UI", 7f), AccessibleName = "Grafik respons" }, 8, 76, 668, 188);
-            strips = Add(eq, new Panel { AutoScroll = true, BackColor = Theme.Panel }, 8, 270, 668, 284);
-            addBand = Button_(eq, "+ Tambah band", 8, 560, 668, 28, AddBand);
+            tips.SetToolTip(preset, "Pilih preset");
+            Tool(eq, "+", "Simpan sebagai preset", 636, 50, 34, 30, SavePreset);
+            graph = Add(eq, new ResponseGraph { Font = Theme.MakeFont(7), AccessibleName = "Grafik respons" }, 8, 86, 662, 176);
+            strips = Add(eq, new Panel { AutoScroll = true, BackColor = Theme.Panel }, 8, 268, 662, 282);
+            addBand = Button_(eq, "+ Tambah band", 8, 552, 662, 28, AddBand);
 
             enabled.CheckedChanged += delegate { Changed(); };
             volume.ValueChanged += delegate { Changed(); };
             balance.ValueChanged += delegate { Changed(); };
 
-            var trayMenu = new ContextMenuStrip();
-            trayMenu.Items.Add("Buka EqWin", null, delegate { Restore(); });
-            trayMenu.Items.Add("Aktif / nonaktif", null, delegate { enabled.Checked = !enabled.Checked; });
-            trayMenu.Items.Add("Keluar", null, delegate { Close(); });
-            tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "EqWin", Visible = true, ContextMenuStrip = trayMenu };
+            var trayMenu = new ContextMenuStrip { Renderer = menu.Renderer, ShowImageMargin = false };
+            foreach (var item in new[] {
+                trayMenu.Items.Add("Buka EqWin", null, delegate { Restore(); }),
+                trayMenu.Items.Add("Aktif / nonaktif", null, delegate { enabled.Checked = !enabled.Checked; }),
+                trayMenu.Items.Add("Keluar", null, delegate { Close(); }) })
+                item.ForeColor = Theme.Text;
+            tray = new NotifyIcon { Icon = Icon, Text = "EqWin", Visible = true, ContextMenuStrip = trayMenu };
             tray.DoubleClick += delegate { Restore(); };
+        }
+
+        void About()
+        {
+            MessageBox.Show(this,
+                "EqWin " + Version + "\nEqualizer suara sistem untuk Windows.\n\n" +
+                "Pengolahan suara oleh Equalizer APO (GPL v2 atau lebih baru), karya Jonas Thedering.\n" +
+                "EqWin tidak berafiliasi dengan eqMac/Bitgapp.\n\n" +
+                "Pengaturan: " + dataFile,
+                "Tentang EqWin", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         void Restore() { Show(); WindowState = FormWindowState.Normal; Activate(); }
@@ -251,12 +309,11 @@ namespace EqWin
                 for (int i = 0; i < 3; i++)
                 {
                     int index = i;
-                    var card = Add(strips, new Card(), i * 223, 0, 220, 264);
-                    card.BackColor = Theme.Field;
-                    Text_(card, names[i], 0, 30, 220, 24).Font = new Font("Segoe UI Semibold", 11f);
-                    var knob = Add(card, new Knob { Min = -Dsp.MaxGain, Max = Dsp.MaxGain, Step = 0.5, AccessibleName = names[i] }, 60, 70, 100, 100);
-                    var value = Box(card, 75, 190, 70);
-                    value.BackColor = Theme.Panel;
+                    var card = Strip(i * 222, 218);
+                    Text_(card, names[i], 0, 30, 218, 24).Font = Theme.MakeFont(11, true);
+                    var knob = Add(card, new Knob { Min = -Dsp.MaxGain, Max = Dsp.MaxGain, Step = 0.5, AccessibleName = names[i] }, 53, 66, 112, 112);
+                    var value = Box(card, 74, 196, 70);
+                    value.Fill = Theme.Raised;
                     knob.Value = s.Basic[i];
                     value.Text = Db(s.Basic[i]);
                     knob.ValueChanged += delegate { s.Basic[index] = Math.Round(knob.Value * 10) / 10; value.Text = Db(s.Basic[index]); Changed(); };
@@ -267,14 +324,12 @@ namespace EqWin
                 for (int i = 0; i < Dsp.AdvancedFreqs.Length; i++)
                 {
                     int index = i;
-                    var card = Add(strips, new Card(), i * 67, 0, 65, 264);
-                    card.BackColor = Theme.Field;
-                    var freq = Box(card, 6, 8, 53);
-                    freq.BackColor = Theme.Panel;
+                    var card = Strip(i * 66 + 2, 62);
+                    var freq = Box(card, 5, 8, 52);
+                    freq.ForeColor = Theme.Dim;
                     freq.Text = Hz(Dsp.AdvancedFreqs[i]);
-                    var fader = Add(card, new Fader { Min = -Dsp.MaxGain, Max = Dsp.MaxGain, Step = 0.5, AccessibleName = freq.Text }, 12, 32, 41, 196);
-                    var value = Box(card, 6, 236, 53);
-                    value.BackColor = Theme.Panel;
+                    var fader = Add(card, new Fader { Min = -Dsp.MaxGain, Max = Dsp.MaxGain, Step = 0.5, AccessibleName = freq.Text }, 10, 32, 42, 196);
+                    var value = Box(card, 5, 234, 52);
                     fader.Value = s.Advanced[i];
                     value.Text = Db(s.Advanced[i]);
                     fader.ValueChanged += delegate { s.Advanced[index] = fader.Value; value.Text = Db(fader.Value); Changed(); };
@@ -284,36 +339,41 @@ namespace EqWin
             {
                 for (int i = 0; i < s.Parametric.Count; i++) BuildExpertStrip(s.Parametric[i], i);
                 if (s.Parametric.Count == 0)
-                    Text_(strips, "Belum ada band. Klik \"+ Tambah band\".", 0, 100, 668, 30).ForeColor = Theme.Dim;
+                    Text_(strips, "Belum ada band. Klik \"+ Tambah band\".", 0, 100, 662, 30).ForeColor = Theme.Dim;
             }
             addBand.Visible = s.Mode == EqMode.Parametric;
         }
 
+        Card Strip(int x, int width)
+        {
+            return Add(strips, new Card { Outer = Theme.Panel, BackColor = Theme.Field, Border = false }, x, 0, width, 264);
+        }
+
         void BuildExpertStrip(Band band, int i)
         {
-            var card = Add(strips, new Card(), i * 67, 0, 65, 264);
-            card.BackColor = Theme.Field;
-            var on = Button_(card, "", 22, 2, 21, 21, null);
+            var card = Strip(i * 66 + 2, 62);
+            var on = Button_(card, "", 21, 3, 21, 21, null);
             on.Icon = "check";
             on.Checked = band.Enabled;
             on.Swatch = Theme.Band((int)(Math.Log10(Dsp.Clamp(band.Freq, 20, 20000) / 20.0) / 3 * 9.99));
             on.AccessibleName = "Band " + (i + 1) + " aktif";
             on.Click += delegate { band.Enabled = on.Checked = !on.Checked; on.Invalidate(); Changed(); };
 
-            var type = Button_(card, band.Type, 4, 25, 57, 18, null);
+            var type = Button_(card, band.Type, 4, 27, 54, 18, null);
             type.Font = Small;
-            type.Fill = Theme.Panel;
-            var freq = Button_(card, Hz(band.Freq), 4, 45, 57, 18, null);
+            var freq = Button_(card, Hz(band.Freq), 4, 47, 54, 18, null);
             freq.Font = Small;
-            freq.Fill = Theme.Panel;
-            var fader = Add(card, new Fader { Min = -Dsp.MaxGain, Max = Dsp.MaxGain, Step = 0.5, AccessibleName = "Gain" }, 12, 64, 41, 110);
-            var gain = Box(card, 4, 175, 57);
-            var q = Add(card, new Knob { Min = 0.1, Max = 30, Default = 1.41, Step = 0.1, Logarithmic = true, AccessibleName = "Q" }, 15, 195, 35, 35);
-            var qText = Button_(card, "", 4, 231, 36, 18, null);
+            var fader = Add(card, new Fader { Min = -Dsp.MaxGain, Max = Dsp.MaxGain, Step = 0.5, AccessibleName = "Gain" }, 10, 66, 42, 108);
+            var gain = Box(card, 4, 175, 54);
+            var q = Add(card, new Knob { Min = 0.1, Max = 30, Default = 1.41, Step = 0.1, Logarithmic = true, AccessibleName = "Q" }, 12, 196, 38, 38);
+            var qText = Button_(card, "", 4, 238, 34, 18, null);
             qText.Font = Small;
-            qText.Fill = Theme.Panel;
-            var remove = Button_(card, "–", 43, 231, 18, 18, delegate { RemoveBand(band); });
+            var remove = Button_(card, "–", 40, 238, 18, 18, delegate { RemoveBand(band); });
             remove.AccessibleName = "Hapus band " + (i + 1);
+            tips.SetToolTip(type, "Jenis filter");
+            tips.SetToolTip(freq, "Frekuensi (klik untuk mengetik)");
+            tips.SetToolTip(qText, "Q (klik untuk mengetik)");
+            tips.SetToolTip(remove, "Hapus band");
 
             fader.Value = band.Gain;
             q.Value = band.Q;
@@ -420,9 +480,9 @@ namespace EqWin
             balance.Value = s.Balance;
             var selected = devices.Find(d => d.Guid == s.DeviceGuid) ?? devices[0];
             device.Text = selected.Name;
-            for (int i = 0; i < 3; i++) { modeTabs[i].Active = i == (int)s.Mode; modeTabs[i].Fill = Theme.Panel; modeTabs[i].ForeColor = modeTabs[i].Active ? Theme.Accent : Theme.Text; modeTabs[i].Invalidate(); }
-            preset.Text = presetName.Length > 0 ? presetName : "Pilih preset";
+            for (int i = 0; i < 3; i++) { modeTabs[i].Active = i == (int)s.Mode; modeTabs[i].Invalidate(); }
             BuildStrips();
+            UpdateLabels();
             loading = false;
         }
 
@@ -442,6 +502,9 @@ namespace EqWin
         void UpdateLabels()
         {
             var s = store.Settings;
+            var match = store.Match(s, presetName);
+            if (match != null) presetName = match.Name;
+            preset.Text = match != null ? match.Name : presetName.Length > 0 ? presetName + "  (diubah)" : "Pilih preset";
             volumeValue.Text = Math.Min(100, s.Volume) + "%";
             boostValue.Text = Math.Max(0, s.Volume - 100) + "%";
             boostValue.ForeColor = s.Volume > 100 ? Theme.Warn : Theme.Text;
@@ -462,25 +525,28 @@ namespace EqWin
                 store.Save(dataFile);
                 if (apoDir == null)
                 {
-                    SetStatus("Equalizer APO belum terpasang, jadi suara belum berubah.\n\nPasang, pilih perangkat Anda, restart, lalu buka EqWin lagi.", "Unduh APO", true);
+                    SetStatus(Theme.Warn, "Equalizer APO belum ada", "Suara belum berubah. Pasang, pilih perangkat Anda, restart, lalu buka EqWin lagi.", "Unduh APO");
                     return;
                 }
                 Files.WriteAtomic(Path.Combine(apoDir, ApoConfig.FileName), ApoConfig.Build(store.Settings));
-                if (ApoConfig.IsConnected(apoDir)) SetStatus("Terhubung ke Equalizer APO.\nPerubahan langsung diterapkan.", "", false);
-                else SetStatus("Equalizer APO ditemukan, tetapi EqWin belum terhubung.", "Hubungkan", true);
+                if (!ApoConfig.IsConnected(apoDir)) SetStatus(Theme.Amber, "Belum terhubung", "Equalizer APO ditemukan. Hubungkan supaya pengaturan EqWin dipakai.", "Hubungkan");
+                else if (store.Settings.Enabled) SetStatus(Theme.Accent, "Terhubung", "Perubahan langsung diterapkan ke suara.", null);
+                else SetStatus(Theme.Dim, "Equalizer nonaktif", "Nyalakan saklar di kiri atas untuk memakai EQ lagi.", null);
             }
             catch (Exception ex)
             {
                 if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
-                SetStatus("Gagal menulis file: " + ex.Message, "", false);
+                SetStatus(Theme.Warn, "Gagal menulis file", ex.Message, null);
             }
         }
 
-        void SetStatus(string text, string button, bool visible)
+        void SetStatus(Color color, string title, string text, string button)
         {
+            statusDot.ForeColor = color;
+            statusTitle.Text = title;
             status.Text = text;
-            connect.Text = button;
-            connect.Visible = visible;
+            connect.Text = button ?? "";
+            connect.Visible = button != null;
         }
 
         void Connect()
@@ -536,7 +602,7 @@ namespace EqWin
             else p.Gains = (double[])(s.Mode == EqMode.Basic ? s.Basic : s.Advanced).Clone();
             store.Presets.Remove(Find(name));
             store.Presets.Add(p);
-            preset.Text = presetName = name;
+            presetName = name;
             Apply();
         }
 
@@ -548,7 +614,6 @@ namespace EqWin
             if (MessageBox.Show(this, "Hapus preset \"" + p.Name + "\"?", "EqWin", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
             store.Presets.Remove(p);
             presetName = "";
-            preset.Text = "Pilih preset";
             Apply();
         }
 
@@ -602,6 +667,15 @@ namespace EqWin
             }
         }
 
+        // Mengikuti skala Windows, tetapi dibatasi supaya jendela tetap muat di layar.
+        static float ScreenScale()
+        {
+            float dpi;
+            using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX / 96f;
+            var area = Screen.PrimaryScreen.WorkingArea;
+            return Math.Max(1, Math.Min(dpi, Math.Min(area.Width / 1000f, area.Height / 640f)));
+        }
+
         [STAThread]
         static void Main()
         {
@@ -611,6 +685,7 @@ namespace EqWin
                 if (!first) { MessageBox.Show("EqWin sudah berjalan (cek ikon di pojok kanan bawah).", "EqWin"); return; }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                Theme.Scale = ScreenScale();
                 var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EqWin", "settings.json");
                 Application.Run(new MainForm(data, FindApo()));
             }
