@@ -1,5 +1,6 @@
 // Tes logika inti dan UI dasar. Semua file ditulis ke folder sementara.
 using System;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -31,11 +32,380 @@ static class Tests
         return true;
     }
 
+    static void Mouse(Control c, string method, MouseButtons button, int clicks, Point p, int delta = 0)
+    {
+        typeof(ResponseGraph).GetMethod(method, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(c, new object[] { new MouseEventArgs(button, clicks, p.X, p.Y, delta) });
+    }
+
+    static Control Named(Control parent, string name)
+    {
+        foreach (Control c in parent.Controls)
+        {
+            if (c.AccessibleName == name) return c;
+            var found = Named(c, name);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    static void Drag(ResponseGraph g, int index, Point to)
+    {
+        Mouse(g, "OnMouseDown", MouseButtons.Left, 1, g.HandlePoint(index));
+        Mouse(g, "OnMouseMove", MouseButtons.Left, 0, to);
+        Mouse(g, "OnMouseUp", MouseButtons.Left, 1, to);
+    }
+
+    // Seret, klik, dan pintasan pada jendela sungguhan.
+    static void Interaction(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "settings.json");
+        var start = new Store();
+        start.Settings.Mode = EqMode.Advanced;
+        start.Settings.Hotkeys = false;
+        start.Save(file);
+        using (var form = new MainForm(file, folder))
+        {
+            form.Show();
+            Application.DoEvents();
+            var graph = (ResponseGraph)Named(form, "Grafik respons");
+            var p = graph.HandlePoint(5);
+            Drag(graph, 5, new Point(p.X + 1, p.Y + 1));
+            Check(graph.Handles[5].Gain == 0, "klik biasa tidak menggeser nilai");
+            Drag(graph, 5, new Point(p.X + 100, p.Y - 40));
+            Check(graph.Handles[5].Freq == 1000 && graph.Handles[5].Gain > 5, "Advanced: seret hanya mengubah gain");
+            Check(((ValueControl)Named(form, "1kHz")).Value == graph.Handles[5].Gain, "Advanced: fader ikut bergerak");
+            Mouse(graph, "OnMouseDoubleClick", MouseButtons.Left, 2, graph.HandlePoint(5));
+            Check(graph.Handles[5].Gain == 0, "klik ganda titik = reset");
+
+            form.Import(new System.Collections.Generic.List<Band>());
+            Mouse(graph, "OnMouseDoubleClick", MouseButtons.Left, 2, new Point(graph.Width / 2, graph.Height / 4));
+            Check(graph.Handles.Count == 1 && graph.Handles[0].Gain > 5, "Expert: klik ganda menambah band");
+            double freq = graph.Handles[0].Freq;
+            Drag(graph, 0, new Point(graph.Width / 4, graph.Height * 3 / 4));
+            Check(graph.Handles[0].Freq < freq && graph.Handles[0].Gain < -5, "Expert: seret mengubah frekuensi dan gain");
+            var q = (ValueControl)Named(form, "Q");
+            double before = q.Value;
+            Mouse(graph, "OnMouseWheel", MouseButtons.None, 0, graph.HandlePoint(0), 120);
+            Check(q.Value > before, "Expert: roda mouse mengubah Q");
+            Mouse(graph, "OnMouseDown", MouseButtons.Right, 1, graph.HandlePoint(0));
+            Application.DoEvents();
+            Check(graph.Handles.Count == 0, "Expert: klik kanan menghapus band");
+
+            var slot = (FlatBtn)Named(form, "Bandingkan dua setelan EQ (A/B)");
+            form.SwapSlot();
+            Check(slot.Text == "B", "tombol A/B menunjukkan slot B");
+
+            var toggle = (Toggle)Named(form, "Equalizer aktif");
+            form.Hotkey(0);
+            Check(!toggle.Checked, "pintasan mematikan EQ");
+            form.Hotkey(0);
+            form.Hotkey(1);
+            var volume = (ValueControl)Named(form, "Volume");
+            Check(toggle.Checked && volume.Value == 105, "pintasan volume");
+            form.Close();
+        }
+    }
+
+    static int Leaves(ToolStripItemCollection items)
+    {
+        int n = 0;
+        foreach (ToolStripItem item in items)
+        {
+            var m = item as ToolStripMenuItem;
+            if (m != null) n += m.HasDropDownItems ? Leaves(m.DropDownItems) : 1;
+        }
+        return n;
+    }
+
+    // Preset baru, saluran suara, urungkan/ulangi, dan pergantian preset.
+    static void Extras(string folder, string shots)
+    {
+        foreach (EqMode mode in Enum.GetValues(typeof(EqMode)))
+        {
+            var all = BuiltinPresets.For(mode);
+            var store = new Store();
+            store.Settings.Mode = mode;
+            bool unique = true;
+            foreach (var p in all)
+            {
+                if (mode == EqMode.Parametric) store.Settings.Parametric = p.Bands;
+                else if (mode == EqMode.Basic) store.Settings.Basic = p.Gains;
+                else store.Settings.Advanced = p.Gains;
+                unique &= store.Match(store.Settings, "").Name == p.Name;
+            }
+            Check(unique, "tidak ada preset kembar " + mode);
+        }
+        Check(BuiltinPresets.For(EqMode.Basic).Count == 19 && BuiltinPresets.For(EqMode.Advanced).Count == 33 && BuiltinPresets.For(EqMode.Parametric).Count == 16,
+              "jumlah preset " + BuiltinPresets.For(EqMode.Basic).Count + "/" + BuiltinPresets.For(EqMode.Advanced).Count + "/" + BuiltinPresets.For(EqMode.Parametric).Count);
+
+        var s = new Settings();
+        Check(!ApoConfig.Build(s).Contains("Copy:"), "stereo tanpa Copy");
+        s.Channels = 1;
+        Check(ApoConfig.Build(s).Contains("Copy: L=0.5*L+0.5*R R=0.5*L+0.5*R\r\n"), "mono");
+        s.Channels = 2;
+        s.Balance = 50;
+        var text = ApoConfig.Build(s);
+        Check(text.Contains("Copy: L=R R=L\r\n") && text.IndexOf("Copy:") < text.IndexOf("Channel: L"), "tukar sebelum balance");
+        s.Enabled = false;
+        Check(!ApoConfig.Build(s).Contains("Copy:"), "nonaktif tanpa Copy");
+
+        var history = new History();
+        var now = new Settings();
+        history.Record(now.Capture());
+        Check(!history.CanUndo && history.Undo() == null, "riwayat awal kosong");
+        now.Basic[0] = 3; history.Record(now.Capture());
+        now.Mode = EqMode.Advanced; history.Record(now.Capture());
+        now.Advanced[0] = 5; history.Record(now.Capture());
+        var back = history.Undo();
+        Check(back.Mode == EqMode.Advanced && back.Advanced[0] == 0 && back.Basic[0] == 3, "ganti mode bukan langkah");
+        Check(history.Redo().Advanced[0] == 5, "ulangi");
+        history.Undo(); now.Restore(history.Undo()); now.Basic[0] = 9; history.Record(now.Capture());
+        Check(!history.CanRedo && history.Undo().Basic[0] == 0, "ubah setelah urungkan membuang ulangi");
+        for (int i = 0; i < History.Limit + 20; i++) { now.Basic[1] = i % 24; history.Record(now.Capture()); }
+        int steps = 0;
+        while (history.Undo() != null) steps++;
+        Check(steps == History.Limit - 1, "riwayat dibatasi " + steps);
+
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "settings.json");
+        File.WriteAllText(file, "{\"Settings\":{\"Hotkeys\":false,\"Channels\":9},\"Presets\":[{\"Name\":\"Punyaku\",\"Mode\":0,\"Gains\":[1,2,3]}]}");
+        Check(Store.Load(file).Settings.Channels == 0, "saluran tak dikenal jadi stereo");
+        using (var form = new MainForm(file, folder))
+        {
+            form.Show();
+            Application.DoEvents();
+            var bass = (ValueControl)Named(form, "Bass");
+            form.Hotkey(4);
+            bass = (ValueControl)Named(form, "Bass");
+            Check(bass.Value == 6, "preset berikutnya sesudah Flat " + bass.Value);
+            form.Hotkey(3);
+            form.Hotkey(3);
+            bass = (ValueControl)Named(form, "Bass");
+            Check(bass.Value == 1, "sebelum Flat berputar ke preset pengguna " + bass.Value);
+            form.Undo();
+            bass = (ValueControl)Named(form, "Bass");
+            Check(bass.Value == 0, "urungkan " + bass.Value);
+            form.Redo();
+            bass = (ValueControl)Named(form, "Bass");
+            Check(bass.Value == 1, "ulangi di jendela " + bass.Value);
+            bass.Value = 7.5;
+            form.Undo(); // masih tertunda: harus tetap tercatat
+            bass = (ValueControl)Named(form, "Bass");
+            Check(bass.Value == 1, "urungkan perubahan yang baru saja dibuat " + bass.Value);
+
+            form.SetChannels(1);
+            Check(Named(form, "Saluran suara").Text == "Mono" && File.ReadAllText(Path.Combine(folder, "eqwin.txt")).Contains("Copy:"), "mono dari jendela");
+
+            using (var list = new ContextMenuStrip())
+            {
+                form.FillPresets(list.Items, name => { });
+                Check(Leaves(list.Items) == BuiltinPresets.For(EqMode.Basic).Count + 1, "menu memuat semua preset " + Leaves(list.Items));
+                Check(list.Items.Count < 10, "menu ringkas " + list.Items.Count);
+                if (shots != null)
+                {
+                    list.Renderer = new MenuRenderer();
+                    list.ShowImageMargin = false;
+                    list.Show(0, 0);
+                    Application.DoEvents();
+                    using (var bmp = new Bitmap(list.Width, list.Height))
+                    {
+                        list.DrawToBitmap(bmp, new Rectangle(0, 0, list.Width, list.Height));
+                        bmp.Save(Path.Combine(shots, "menu-preset.png"));
+                    }
+                }
+            }
+            Check(Inside(form), "tata letak muat dengan tombol saluran");
+            if (shots != null) form.Snapshot(Path.Combine(shots, "fitur.png"));
+            form.Close();
+        }
+        Check(Store.Load(file).Settings.Channels == 1, "saluran tersimpan");
+    }
+
+    static void Snap(Form form, string path)
+    {
+        using (var bmp = new Bitmap(form.Width, form.Height))
+        {
+            form.DrawToBitmap(bmp, new Rectangle(0, 0, form.Width, form.Height));
+            bmp.Save(path);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ShowWindow(IntPtr window, int command);
+
+    // Ubah ukuran, maximize, minimize, dan animasi.
+    static void Window(string folder, string shots)
+    {
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "settings.json");
+        var start = new Store();
+        start.Settings.Hotkeys = false;
+        start.Settings.Mode = EqMode.Advanced;
+        start.Save(file);
+        using (var form = new MainForm(file, folder))
+        {
+            form.Show();
+            Application.DoEvents();
+            ShowWindow(form.Handle, 3);
+            Application.DoEvents();
+            ShowWindow(form.Handle, 9);
+            Application.DoEvents();
+            Application.DoEvents();
+            Check(form.Size == new Size(1000, 640), "pulih tanpa pernah diubah ukurannya " + form.Size);
+            var graph = Named(form, "Grafik respons");
+            var fader = Named(form, "1kHz");
+            int graphWidth = graph.Width, graphHeight = graph.Height, faderHeight = fader.Height;
+            Check(form.ClientSize == new Size(1000, 640), "area klien tanpa bingkai " + form.ClientSize);
+            form.Size = new Size(1300, 800);
+            Application.DoEvents();
+            Check(graph.Width == graphWidth + 300 && graph.Height > graphHeight && fader.Height > faderHeight, "isi ikut membesar");
+            Check(Inside(form), "tata letak besar muat");
+            if (shots != null) form.Snapshot(Path.Combine(shots, "besar.png"));
+            form.Size = new Size(500, 300);
+            Check(form.Size == new Size(1000, 640), "ukuran minimum dijaga " + form.Size);
+
+            Check(form.EdgeAt(new Point(form.Left + 1, form.Top + 1)) == 13 && form.EdgeAt(new Point(form.Left + 500, form.Bottom - 2)) == 15 &&
+                  form.EdgeAt(new Point(form.Left + 500, form.Top + 300)) == 0, "tepi bisa ditarik");
+
+            form.ToggleMaximize();
+            Application.DoEvents();
+            var area = Screen.FromControl(form).WorkingArea;
+            Check(form.Bounds == area, "maximize pas area kerja " + form.Bounds + " / " + area);
+            Check(Inside(form) && form.EdgeAt(new Point(form.Left + 1, form.Top + 1)) == 0, "maximize muat dan tepi mati");
+            form.ToggleMaximize();
+            Application.DoEvents();
+            Check(form.Size == new Size(1000, 640), "pulih dari maximize " + form.Size);
+
+            form.WindowState = FormWindowState.Minimized;
+            Application.DoEvents();
+            form.Restore();
+            Application.DoEvents();
+            Check(form.Size == new Size(1000, 640), "pulih dari minimize " + form.Size);
+
+            // Animasi: nilai langsung benar, gambar menyusul.
+            Motion.Enabled = true;
+            var slider = (ValueControl)fader;
+            slider.Value = 12;
+            slider.Glide(-12);
+            Check(slider.Value == 12, "animasi tidak mengubah nilai");
+            var until = DateTime.Now.AddMilliseconds(450);
+            while (DateTime.Now < until) { Application.DoEvents(); Thread.Sleep(10); }
+            Motion.Enabled = false;
+            var tabs = (Segmented)Named(form, "Mode EQ");
+            tabs.Picked(0);
+            Application.DoEvents();
+            Check(tabs.Selected == 0 && Named(form, "Bass") != null && Inside(form), "ganti mode lewat tab");
+            form.Close();
+        }
+    }
+
+    class Tone : IAudioSource
+    {
+        public double Frequency = 1000;
+        public float Amplitude = 0.5f;
+        public int Started, Stopped;
+        public string Device;
+        public bool Available { get; set; }
+        public int Rate { get { return 48000; } }
+        public void Start(string guid) { Started++; Device = guid; Available = true; }
+        public void Stop() { Stopped++; Available = false; }
+        public void Read(float[] mono, out float left, out float right)
+        {
+            for (int i = 0; i < mono.Length; i++) mono[i] = Amplitude * (float)Math.Sin(2 * Math.PI * Frequency * i / Rate);
+            left = Amplitude;
+            right = Amplitude / 2;
+        }
+    }
+
+    static int Loudest(float[] levels)
+    {
+        int best = 0;
+        for (int i = 1; i < levels.Length; i++) if (levels[i] > levels[best]) best = i;
+        return best;
+    }
+
+    static void Spectrum(string folder, string shots)
+    {
+        // Analisis.
+        var re = new double[8]; var im = new double[8];
+        re[0] = 1;
+        Analyzer.Fft(re, im);
+        Check(Array.TrueForAll(re, v => Math.Abs(v - 1) < 1e-9) && Array.TrueForAll(im, v => Math.Abs(v) < 1e-9), "FFT impuls rata");
+
+        var tone = new Tone();
+        var data = new float[Analyzer.Size];
+        float l, r;
+        foreach (var f in new[] { 100.0, 1000, 8000 })
+        {
+            var analyzer = new Analyzer();
+            tone.Frequency = f;
+            tone.Read(data, out l, out r);
+            analyzer.Update(data, 48000, l, r);
+            int top = Loudest(analyzer.Levels);
+            Check(Analyzer.Edge(top) <= f * 1.1 && Analyzer.Edge(top + 1) >= f / 1.1, "spektrum puncak di " + f + " Hz: " + Analyzer.Edge(top));
+            Check(Math.Abs(analyzer.Levels[top] - Analyzer.Scale(0.5)) < 0.06, "spektrum tinggi " + f + " Hz: " + analyzer.Levels[top]);
+            Check(analyzer.Left > analyzer.Right && analyzer.Right > 0, "meter kiri/kanan");
+            var silence = new float[Analyzer.Size];
+            float before = analyzer.Levels[top];
+            analyzer.Update(silence, 48000, 0, 0);
+            Check(analyzer.Levels[top] > 0 && analyzer.Levels[top] < before, "spektrum turun perlahan");
+            for (int i = 0; i < 60; i++) analyzer.Update(silence, 48000, 0, 0);
+            Check(analyzer.Silent, "spektrum kembali hening");
+        }
+
+        // Pemakaian di jendela.
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "settings.json");
+        File.WriteAllText(file, "{\"Settings\":{\"Hotkeys\":false,\"Mode\":1}}");
+        Check(Store.Load(file).Settings.Spectrum, "pengaturan lama: spektrum aktif");
+        tone = new Tone { Frequency = 440 };
+        using (var form = new MainForm(file, folder))
+        {
+            form.SetAudioSource(tone);
+            Check(tone.Started == 0, "belum menangkap sebelum jendela tampil");
+            form.Show();
+            Application.DoEvents();
+            Check(tone.Started == 1 && tone.Device == "", "menangkap saat tampil");
+            form.Frame();
+            var graph = (ResponseGraph)Named(form, "Grafik respons");
+            Check(graph.Spectrum != null && graph.Spectrum[Loudest(graph.Spectrum)] > 0.5f && Named(form, "Meter suara").Visible, "spektrum tampil");
+            if (shots != null) { Application.DoEvents(); form.Snapshot(Path.Combine(shots, "spektrum.png")); }
+            form.Hide();
+            Check(tone.Stopped >= 1 && graph.Spectrum == null, "berhenti saat disembunyikan");
+            form.Show();
+            Application.DoEvents();
+            Check(tone.Started == 2, "lanjut saat tampil lagi");
+            tone.Available = false;
+            form.Frame();
+            Check(graph.Spectrum == null && !Named(form, "Meter suara").Visible, "tanpa perangkat: tidak digambar");
+            form.Close();
+        }
+
+        // Penangkap asli tidak boleh macet atau melempar, ada perangkat suara atau tidak.
+        var real = new LoopbackSource();
+        real.Start("");
+        Thread.Sleep(600);
+        float left, right;
+        real.Read(data, out left, out right);
+        Console.WriteLine("loopback: " + (real.Available ? "aktif " + real.Rate + " Hz" : "tidak tersedia - " + real.Problem.Split('\r')[0]));
+        Check(real.Available || real.Problem.Length > 0, "loopback memberi hasil atau alasan");
+        var clock = DateTime.Now;
+        real.Stop();
+        real.Start("{00000000-0000-0000-0000-000000000000}");
+        Thread.Sleep(200);
+        Check(!real.Available, "perangkat tak dikenal tidak dipakai");
+        real.Stop();
+        Check((DateTime.Now - clock).TotalSeconds < 2, "loopback berhenti cepat");
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
         // Locale Indonesia memakai koma desimal; konfigurasi harus tetap memakai titik.
         Thread.CurrentThread.CurrentCulture = new CultureInfo("id-ID");
+        Motion.Enabled = false; // gambar uji harus berupa keadaan akhir
         var dir = Path.Combine(Path.GetTempPath(), "eqwin-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
 
@@ -145,6 +515,131 @@ static class Tests
         Check(presets.Match(now, "") == null, "Expert kosong tanpa preset");
         now.Parametric.Add(new Band("PK", 7000, -5, 3));
         Check(presets.Match(now, "").Name == "Kurangi Desis (S)", "preset Expert dikenali");
+
+        int skipped;
+        var parsed = ApoText.Parse("Preamp: -6.2 dB\r\nFilter 1: ON PK Fc 105 Hz Gain -2.3 dB Q 0.70\r\nFilter 2: OFF LSC Fc 105 Hz Gain 6 dB Q 0.71\r\n" +
+            "Filter 3: ON HP Fc 30 Hz\r\nFilter 4: ON None\r\nFilter 5: ON XX Fc 10 Hz\r\nFilter: ON PK Fc 99999 Hz Gain +99 dB Q 0\r\nInclude: x.txt\r\n", out skipped);
+        Check(parsed.Count == 4 && skipped == 1, "impor: jumlah band " + parsed.Count + "/" + skipped);
+        Check(parsed[0].Freq == 105 && parsed[0].Gain == -2.3 && parsed[0].Q == 0.7 && !parsed[1].Enabled, "impor: nilai dan OFF");
+        Check(parsed[2].Type == "HPQ" && parsed[3].Freq == 20000 && parsed[3].Gain == 24 && parsed[3].Q == 0.1, "impor: tanpa Q dan dibatasi");
+        Check(ApoText.Parse("GraphicEQ: 20 -1; 21 -2", out skipped).Count == 0 && skipped == 1, "impor: GraphicEQ ditolak");
+
+        var exported = new Settings { Mode = EqMode.Parametric };
+        exported.Parametric.Add(new Band("PK", 1234.5, -3.5, 2));
+        var again = ApoText.Parse(ApoText.Export(exported), out skipped);
+        Check(again.Count == 1 && again[0].Freq == 1234.5 && again[0].Gain == -3.5 && skipped == 0, "ekspor lalu impor sama");
+
+        var ab = new Settings { Mode = EqMode.Basic };
+        ab.Basic[0] = 3;
+        ab.SwapSlot();
+        Check(ab.SlotB && ab.Basic[0] == 3, "slot B dimulai sebagai salinan A");
+        ab.Basic[0] = 9;
+        ab.SwapSlot();
+        Check(!ab.SlotB && ab.Basic[0] == 3, "kembali ke A");
+        ab.SwapSlot();
+        Check(ab.SlotB && ab.Basic[0] == 9, "B tersimpan");
+
+        var on = new Settings();
+        var speaker = new Device { Guid = "{a}", Name = "Speaker", HasApo = true };
+        var phones = new Device { Guid = "{b}", Name = "Headphone" };
+        var none = new System.Collections.Generic.List<Device>();
+        var both = new System.Collections.Generic.List<Device> { speaker, phones };
+        Check(Status.Diagnose(false, false, on, both).Fix == Fix.GetApo, "diagnosa: APO belum ada");
+        Check(Status.Diagnose(true, false, on, both).Fix == Fix.Connect, "diagnosa: belum terhubung");
+        Check(Status.Diagnose(true, true, on, none).Title == "Tidak ada perangkat suara", "diagnosa: tanpa perangkat");
+        var partly = Status.Diagnose(true, true, on, both);
+        Check(partly.Level == Level.Good && partly.Text.Contains("Headphone") && partly.Fix == Fix.ChooseDevices, "diagnosa: sebagian belum aktif");
+        on.DeviceGuid = "{b}";
+        var off = Status.Diagnose(true, true, on, both);
+        Check(off.Level == Level.Warning && off.Title == "APO belum aktif", "diagnosa: perangkat terpilih tanpa APO");
+        on.DeviceGuid = "{A}";
+        Check(Status.Diagnose(true, true, on, both).Fix == Fix.None, "diagnosa: semua beres");
+        on.DeviceGuid = "{c}";
+        Check(Status.Diagnose(true, true, on, both).Title == "Perangkat tidak tersambung", "diagnosa: perangkat dicabut");
+        on.Enabled = false;
+        Check(Status.Diagnose(true, true, on, both).Level == Level.Off, "diagnosa: nonaktif");
+        Check(Device.IsApoValue("{EC1CC9CE-FAED-4822-828A-82A81A6F018F}") && !Device.IsApoValue("{00000000-0000-0000-0000-000000000000}") && !Device.IsApoValue(null), "kenali CLSID APO");
+
+        var wav = TestSound.Wav(1);
+        int loudest = 0;
+        for (int i = 44; i < wav.Length; i += 2) loudest = Math.Max(loudest, Math.Abs((int)BitConverter.ToInt16(wav, i)));
+        Check(wav.Length == 44 + 44100 * 4 && BitConverter.ToInt32(wav, 40) == 44100 * 4, "suara uji: ukuran WAV");
+        Check(loudest > 3000 && loudest < 30000, "suara uji: tidak senyap dan tidak pecah " + loudest);
+        new System.Media.SoundPlayer(new MemoryStream(wav)).Load();
+
+        var broken = Path.Combine(dir, "null.json");
+        File.WriteAllText(broken, "{\"Settings\":{\"Mode\":9,\"Parametric\":[null]},\"Presets\":[null,{\"Name\":\"x\",\"Bands\":[null]}]}");
+        var cleaned = Store.Load(broken);
+        Check(cleaned.Settings.Mode == EqMode.Basic && cleaned.Settings.Parametric.Count == 0 && cleaned.Presets.Count == 1 && cleaned.Presets[0].Bands.Count == 0, "isi null dibersihkan");
+
+        // Perangkat dicabut saat aplikasi terbuka.
+        var gone = Path.Combine(dir, "cabut");
+        Directory.CreateDirectory(gone);
+        var chosen = new Store();
+        chosen.Settings.DeviceGuid = "{11111111-2222-3333-4444-555555555555}";
+        chosen.Settings.Hotkeys = false;
+        chosen.Save(Path.Combine(gone, "settings.json"));
+        var present = new System.Collections.Generic.List<Device> { new Device { Guid = chosen.Settings.DeviceGuid, Name = "USB DAC", HasApo = true } };
+        using (var form = new MainForm(Path.Combine(gone, "settings.json"), gone, null, () => new System.Collections.Generic.List<Device>(present)))
+        {
+            form.Show();
+            Application.DoEvents();
+            Check(Named(form, "Perangkat output").Text == "USB DAC", "perangkat terpilih tampil");
+            present[0] = new Device { Guid = "{99999999-2222-3333-4444-555555555555}", Name = "Lain", HasApo = true };
+            form.RefreshDevices();
+            Check(Named(form, "Perangkat output").Text.Contains("tidak tersambung"), "perangkat dicabut disebut");
+            form.Close();
+        }
+        Check(Store.Load(Path.Combine(gone, "settings.json")).Settings.DeviceGuid == chosen.Settings.DeviceGuid, "pilihan perangkat dipertahankan");
+
+        foreach (var scale in new[] { 1f, 1.5f })
+        {
+            Theme.Scale = scale;
+            using (var dialog = new Dialog("Hubungkan EqWin", "config.txt Equalizer APO sudah berisi pengaturan lain, yang akan bertumpuk dengan EqWin.\n\nFile asli dicadangkan.",
+                                           null, false, new[] { "Nonaktifkan yang lain", "Biarkan aktif", "Batal" }))
+            {
+                dialog.Show();
+                Application.DoEvents();
+                Check(Inside(dialog), "dialog muat " + scale);
+                Check(dialog.Result == 2, "dialog: default = batal");
+                if (args.Length > 0 && scale == 1) Snap(dialog, Path.Combine(args[0], "dialog.png"));
+                dialog.Close();
+            }
+        }
+        Theme.Scale = 1;
+        using (var dialog = new Dialog("Nama preset", null, "Rock saya", false, new[] { "OK", "Batal" }))
+        {
+            dialog.Show();
+            Application.DoEvents();
+            Check(Inside(dialog) && dialog.Input.Text == "Rock saya", "dialog isian");
+            if (args.Length > 0) Snap(dialog, Path.Combine(args[0], "ask.png"));
+            dialog.Close();
+        }
+
+        var colors = Path.Combine(dir, "warna");
+        Directory.CreateDirectory(colors);
+        var colored = new Store();
+        colored.Settings.Hotkeys = false;
+        colored.Settings.Accent = 99;
+        colored.Save(Path.Combine(colors, "settings.json"));
+        using (var form = new MainForm(Path.Combine(colors, "settings.json"), colors))
+        {
+            form.Show();
+            Application.DoEvents();
+            Check(Theme.Accent == Color.FromArgb(0, 205, 130), "aksen tak dikenal kembali ke hijau");
+            form.SetAccent(1);
+            Check(Theme.Accent == Color.FromArgb(72, 163, 255), "aksen biru dipakai");
+            Check(Inside(form), "tata letak Basic muat");
+            if (args.Length > 0) { Application.DoEvents(); form.Snapshot(Path.Combine(args[0], "biru.png")); }
+            form.Close();
+        }
+        Check(Store.Load(Path.Combine(colors, "settings.json")).Settings.Accent == 1, "aksen tersimpan");
+        Theme.UseAccent(0);
+
+        Window(Path.Combine(dir, "jendela"), args.Length > 0 ? args[0] : null);
+        Spectrum(Path.Combine(dir, "spektrum"), args.Length > 0 ? args[0] : null);
+        Extras(Path.Combine(dir, "tambahan"), args.Length > 0 ? args[0] : null);
+        Interaction(Path.Combine(dir, "klik"));
 
         // UI: bangun jendela, render ke gambar, tutup, pastikan konfigurasi tertulis.
         var ui = Path.Combine(dir, "ui");

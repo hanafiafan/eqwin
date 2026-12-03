@@ -6,9 +6,9 @@ set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 set REFS=/r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll
 set ICON=/win32icon:assets\EqWin.ico /resource:assets\EqWin.ico,EqWin.ico
 if not exist bin mkdir bin
-"%CSC%" /nologo /target:winexe /optimize+ /utf8output /codepage:65001 %REFS% /win32manifest:src\app.manifest /out:bin\EqWin.exe %ICON% src\AssemblyInfo.cs src\Core.cs src\Controls.cs src\App.cs || exit /b 1
+"%CSC%" /nologo /target:winexe /optimize+ /utf8output /codepage:65001 %REFS% /win32manifest:src\app.manifest /out:bin\EqWin.exe %ICON% src\AssemblyInfo.cs src\Core.cs src\Controls.cs src\Chrome.cs src\Motion.cs src\Spectrum.cs src\App.cs || exit /b 1
 if "%1"=="test" (
-  "%CSC%" /nologo /target:exe /codepage:65001 %REFS% /main:Tests /out:bin\Tests.exe /resource:assets\EqWin.ico,EqWin.ico src\AssemblyInfo.cs src\Core.cs src\Controls.cs src\App.cs tests\Tests.cs || exit /b 1
+  "%CSC%" /nologo /target:exe /codepage:65001 %REFS% /main:Tests /out:bin\Tests.exe /resource:assets\EqWin.ico,EqWin.ico src\AssemblyInfo.cs src\Core.cs src\Controls.cs src\Chrome.cs src\Motion.cs src\Spectrum.cs src\App.cs tests\Tests.cs || exit /b 1
   bin\Tests.exe %2 || exit /b 1
 )
 set APO=third_party\EqualizerAPO\EqualizerAPO-x64-1.4.2.exe

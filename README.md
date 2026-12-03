@@ -13,6 +13,55 @@ Bila membagikan installer ini, sertakan juga `third_party/EqualizerAPO/Equalizer
 Tampilan mengikuti skala layar Windows (diperkecil bila jendela tidak muat). Bila skala diubah saat
 EqWin berjalan, tutup lalu buka lagi.
 
+## Fitur lanjutan (1.2.0)
+
+**Grafik interaktif.** Seret titik untuk mengubah EQ; klik ganda titik untuk reset. Di mode Expert:
+seret ke samping untuk mengubah frekuensi, roda mouse di atas titik untuk Q, klik ganda tempat kosong
+untuk menambah band, klik kanan titik untuk menghapusnya.
+
+**Impor / ekspor** (tombol menu di kanan atas). Membaca format filter Equalizer APO, termasuk berkas
+`ParametricEQ.txt` dari [AutoEq](https://github.com/jaakkopasanen/AutoEq) untuk koreksi headphone.
+Format GraphicEQ tidak didukung. Nilai Preamp di berkas diabaikan; gunakan **Cegah clipping**.
+
+**A/B.** Tombol **A** di kanan baris preset menukar dua setelan EQ. Saat pertama ditekan, B dimulai
+sebagai salinan A. Volume dan balance tidak ikut ditukar.
+
+**Pintasan keyboard** (bisa dimatikan dari menu): Ctrl+Alt+E aktif/nonaktif,
+Ctrl+Alt+PageUp / PageDown volume.
+
+**Jalan saat Windows menyala** (menu): EqWin dimulai tersembunyi di tray.
+
+## Kalau suara tidak berubah (1.3.0)
+
+Kartu **Status** menyebut penyebabnya: APO belum ada, EqWin belum terhubung, APO belum dipasang pada
+perangkat yang dipakai (tombol **Pilih perangkat** membuka Device Selector; restart setelahnya), atau
+perangkat terpilih tidak tersambung. Menu **Putar suara uji** memutar derau merah muda berulang di
+perangkat bawaan Windows, supaya efek EQ mudah didengar. Kecilkan volume dulu.
+
+Versi 1.4.0: ikon tombol, menu, dan dialog gelap; panel perangkat output; tombol Reset EQ kini di
+baris preset.
+
+Versi 1.5.0: grafik lebih besar dengan isian gradasi, dan **Warna aksen** (hijau, biru, ungu, oranye)
+dari menu.
+
+Versi 2.0.0:
+
+- Tampilan baru: knob bercincin titik, fader logam, pemilih mode bergeser, kartu lebih bulat.
+- Berperilaku seperti aplikasi Windows: tombol jendela di kanan, tepi bisa ditarik, bisa dimaksimalkan
+  (juga lewat klik ganda bilah judul), dan isi mengikuti ukuran jendela.
+- Animasi halus saat ganti mode, preset, dan saklar. Mengikuti pengaturan Windows "Efek animasi".
+- **Spektrum suara langsung** di belakang kurva dan meter kiri/kanan di bilah judul. Suara yang sedang
+  diputar hanya dibaca untuk digambar: tidak disimpan dan tidak dikirim ke mana pun. Berhenti saat jendela
+  disembunyikan, dan bisa dimatikan dari menu. Tidak tampil bila tidak ada perangkat output.
+
+Versi 2.1.0:
+
+- Preset bawaan bertambah menjadi 19 (Basic), 33 (Advanced), dan 16 (Expert), dikelompokkan per kategori.
+- **Saluran suara**: Stereo, Mono (berguna bila satu earphone mati atau hanya mendengar di satu telinga),
+  atau Tukar kiri/kanan.
+- **Urungkan / Ulangi** perubahan EQ: Ctrl+Z dan Ctrl+Y, atau dari menu.
+- Ganti preset dari ikon tray, atau dengan Ctrl+Alt+Home / End.
+
 ## Pemakaian manual (tanpa installer)
 
 1. Pasang Equalizer APO. Di jendela Configurator, centang perangkat output Anda, lalu restart.
@@ -39,8 +88,8 @@ Volume di atas 100% bisa membuat suara pecah. Naikkan perlahan, terutama saat me
 
 Pencegah clipping hanya mengompensasi EQ, bukan penguatan volume di atas 100%.
 
-Belum ada: mixer volume per aplikasi, spatial audio, spectrum analyzer, AutoEQ, plugin,
-jalan otomatis saat Windows menyala.
+Belum ada: mixer volume per aplikasi, spatial audio, spectrum analyzer, pencarian profil AutoEq
+di dalam aplikasi, plugin.
 
 ## Membangun
 

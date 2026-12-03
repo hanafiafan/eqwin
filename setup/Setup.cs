@@ -110,6 +110,8 @@ namespace EqWin
             var config = ApoValue("ConfigPath");
             if (config != null && Directory.Exists(config)) ApoConfig.Disconnect(config);
             File.Delete(Shortcut);
+            using (var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                if (run != null) run.DeleteValue("EqWin", false);
             using (var hklm = Hklm()) hklm.DeleteSubKeyTree(UninstallKey, false);
 
             // Hanya file milik EqWin yang dihapus; uninstaller menghapus dirinya setelah keluar.
