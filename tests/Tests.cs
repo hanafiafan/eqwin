@@ -524,6 +524,17 @@ static class Tests
         Check(parsed[2].Type == "HPQ" && parsed[3].Freq == 20000 && parsed[3].Gain == 24 && parsed[3].Q == 0.1, "impor: tanpa Q dan dibatasi");
         Check(ApoText.Parse("GraphicEQ: 20 -1; 21 -2", out skipped).Count == 0 && skipped == 1, "impor: GraphicEQ ditolak");
 
+        var gfx = ApoText.ParseGraphic("Preamp: -3 dB\r\nGraphicEQ: 20 0; 1000 -6; 16000 6; 20000 99");
+        Check(gfx != null && gfx.Length == 10 && gfx[5] == -6 && gfx[0] < 0 && gfx[0] > -1 && gfx[9] == 6, "GraphicEQ: dicuplik ke Advanced");
+        Check(gfx[2] > -6 && gfx[2] < 0 && gfx[7] > -6 && gfx[7] < 6, "GraphicEQ: interpolasi di antara titik");
+        Check(ApoText.ParseGraphic("Filter 1: ON PK Fc 100 Hz Gain 1 dB Q 1") == null && ApoText.ParseGraphic("GraphicEQ: 20 1") == null, "GraphicEQ: tanpa kurva valid null");
+
+        var idx = "# Index\r\n- [Sennheiser HD 650](./oratory1990/over-ear/Sennheiser%20HD%20650) by oratory1990 on over-ear\r\n- [1MORE Aero (ANC Off)](./HypetheSonics/GRAS%20RA0045%20in-ear/1MORE%20Aero%20(ANC%20Off)) by HypetheSonics on GRAS RA0045\r\n";
+        var hit = AutoEq.Search(idx, "hd  650", 5);
+        Check(hit.Count == 1 && hit[0].Name == "Sennheiser HD 650" && hit[0].Source == "oratory1990", "AutoEq: cari nama");
+        Check(hit[0].Url == AutoEq.Raw + "oratory1990/over-ear/Sennheiser%20HD%20650/Sennheiser%20HD%20650%20ParametricEQ.txt", "AutoEq: URL berkas");
+        Check(AutoEq.Search(idx, "aero ra0045", 5).Count == 1 && AutoEq.Search(idx, "", 5).Count == 0 && AutoEq.Search(idx, "zzz", 5).Count == 0, "AutoEq: kata kunci");
+
         var exported = new Settings { Mode = EqMode.Parametric };
         exported.Parametric.Add(new Band("PK", 1234.5, -3.5, 2));
         var again = ApoText.Parse(ApoText.Export(exported), out skipped);

@@ -477,6 +477,47 @@ namespace EqWin
             return bands;
         }
 
+        // Baris "GraphicEQ: f g; f g; ..." dibaca sebagai kurva, lalu dicuplik pada 10 frekuensi mode Advanced
+        // (interpolasi linear pada sumbu frekuensi log). null bila tidak ada baris GraphicEQ yang valid.
+        public static double[] ParseGraphic(string text)
+        {
+            foreach (var raw in text.Split('\n'))
+            {
+                var line = raw.Trim();
+                if (!line.StartsWith("GraphicEQ", StringComparison.OrdinalIgnoreCase)) continue;
+                int colon = line.IndexOf(':');
+                if (colon < 0) continue;
+                var pts = new List<double[]>();
+                foreach (var pair in line.Substring(colon + 1).Split(';'))
+                {
+                    var p = pair.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    double f, g;
+                    if (p.Length != 2 || !double.TryParse(p[0].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out f) ||
+                        !double.TryParse(p[1].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out g) || f <= 0) continue;
+                    pts.Add(new[] { Math.Log(f), g });
+                }
+                if (pts.Count < 2) continue;
+                pts.Sort((a, b) => a[0].CompareTo(b[0]));
+                var result = new double[Dsp.AdvancedFreqs.Length];
+                for (int i = 0; i < result.Length; i++)
+                {
+                    double x = Math.Log(Dsp.AdvancedFreqs[i]), y = pts[0][1];
+                    if (x >= pts[pts.Count - 1][0]) y = pts[pts.Count - 1][1];
+                    else if (x > pts[0][0])
+                        for (int k = 1; k < pts.Count; k++)
+                            if (x <= pts[k][0])
+                            {
+                                double span = pts[k][0] - pts[k - 1][0];
+                                y = span <= 0 ? pts[k][1] : pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * (x - pts[k - 1][0]) / span;
+                                break;
+                            }
+                    result[i] = Math.Round(Dsp.Clamp(y, -Dsp.MaxGain, Dsp.MaxGain), 1);
+                }
+                return result;
+            }
+            return null;
+        }
+
         static bool Number(Group g, out double v)
         {
             v = 0;
@@ -726,6 +767,42 @@ namespace EqWin
                 Files.WriteAtomic(main, string.Join("\r\n", lines.ToArray()) + "\r\n");
             }
             File.Delete(Path.Combine(configDir, FileName));
+        }
+    }
+}
+
+namespace EqWin
+{
+    // Pencarian profil AutoEq (github.com/jaakkopasanen/AutoEq). Hanya diakses saat pengguna memintanya.
+    public static class AutoEq
+    {
+        public const string Raw = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/";
+        public const string IndexUrl = Raw + "INDEX.md";
+        static readonly Regex Entry = new Regex(@"^- \[(.+?)\]\(\./(.+?)\) by (.+?) on (.+?)\s*$");
+
+        public class Item
+        {
+            public string Name, Source, Target, Path;
+            public override string ToString() { return Name + "  (" + Source + ", " + Target + ")"; }
+            // Berkas hasil memakai nama folder terakhir + " ParametricEQ.txt".
+            public string Url { get { return Raw + Path + "/" + Path.Substring(Path.LastIndexOf('/') + 1) + "%20ParametricEQ.txt"; } }
+        }
+
+        // Semua kata kunci harus ada di nama, sumber, atau target; huruf besar/kecil diabaikan.
+        public static List<Item> Search(string index, string query, int max)
+        {
+            var words = query.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var found = new List<Item>();
+            if (words.Length == 0) return found;
+            foreach (var raw in index.Split('\n'))
+            {
+                var m = Entry.Match(raw.TrimEnd('\r'));
+                if (!m.Success) continue;
+                var item = new Item { Name = m.Groups[1].Value, Path = m.Groups[2].Value, Source = m.Groups[3].Value, Target = m.Groups[4].Value };
+                var hay = (item.Name + " " + item.Source + " " + item.Target).ToLowerInvariant();
+                if (Array.TrueForAll(words, w => hay.Contains(w))) { found.Add(item); if (found.Count >= max) break; }
+            }
+            return found;
         }
     }
 }

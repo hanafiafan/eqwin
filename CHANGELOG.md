@@ -1,5 +1,10 @@
 # Riwayat versi
 
+## Belum dirilis
+
+- Impor EQ kini membaca berkas GraphicEQ (dicuplik ke 10 band Advanced).
+- Menu → Cari profil AutoEq (online): cari headphone, pilih, profilnya langsung diimpor ke Expert.
+
 ## 2.1.0
 
 - Preset bawaan bertambah menjadi 19 (Basic), 33 (Advanced), dan 16 (Expert), dikelompokkan per kategori.

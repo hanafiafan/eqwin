@@ -45,7 +45,7 @@
 - Hak administrator saat memasang
 - Speaker atau headphone yang sudah terpasang
 
-Tidak perlu internet: Equalizer APO sudah ada di dalam installer.
+Tidak perlu internet: Equalizer APO sudah ada di dalam installer (internet hanya dipakai untuk Cari profil AutoEq).
 
 ## Cara pasang
 
@@ -99,7 +99,7 @@ Preset Anda tetap ada di `%APPDATA%\EqWin`.
 
 ## Privasi
 
-- EqWin tidak mengirim data apa pun. Tidak ada akun, telemetri, atau pembaruan otomatis.
+- EqWin tidak punya akun, telemetri, atau pembaruan otomatis. Satu-satunya akses internet adalah **Cari profil AutoEq** di menu, dan hanya saat Anda memakainya: mengunduh daftar profil (disimpan di `%APPDATA%\EqWin`) dan profil yang Anda pilih dari GitHub. Tidak ada data Anda yang dikirim.
 - Spektrum membaca suara yang sedang diputar hanya untuk digambar: tidak direkam dan tidak disimpan.
   Berhenti saat jendela disembunyikan, dan bisa dimatikan dari menu.
 - Pengaturan tersimpan lokal di `%APPDATA%\EqWin\settings.json`.
@@ -134,8 +134,8 @@ dan pilihan Mono / Tukar kiri-kanan. Simpan Restore Point sebelum mencoba.
 
 ## Keterbatasan
 
-Belum ada mixer volume per aplikasi, spatial audio, pencarian profil AutoEq di dalam aplikasi, dan plugin.
-Impor mendukung format filter (ParametricEQ), bukan GraphicEQ.
+Belum ada mixer volume per aplikasi, spatial audio, dan plugin.
+Impor membaca ParametricEQ penuh; GraphicEQ dicuplik ke 10 band Advanced (detail antar band hilang).
 
 ## Kredit dan lisensi
 

@@ -61,7 +61,7 @@ dibiarkan (keduanya akan bertumpuk).
 ## Impor dan ekspor
 
 Dari menu di kanan atas. EqWin membaca format filter Equalizer APO, termasuk berkas `ParametricEQ.txt` dari
-AutoEq (https://github.com/jaakkopasanen/AutoEq) untuk koreksi headphone. Format GraphicEQ tidak didukung.
+AutoEq (https://github.com/jaakkopasanen/AutoEq) untuk koreksi headphone. Format GraphicEQ dicuplik ke 10 band mode Advanced, jadi detail di antara band hilang.
 Nilai Preamp di berkas diabaikan; gunakan **Cegah clipping**.
 
 ## Pintasan keyboard

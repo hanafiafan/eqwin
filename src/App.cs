@@ -623,6 +623,7 @@ namespace EqWin
             if (history.CanUndo) add("Urungkan   (Ctrl+Z)", Undo, false);
             if (history.CanRedo) add("Ulangi   (Ctrl+Y)", Redo, false);
             if (items.Count > 0) separator();
+            add("Cari profil AutoEq (online)...", () => AutoEqSearch(anchor), false);
             add("Impor EQ (AutoEq / Equalizer APO)...", ImportDialog, false);
             add("Ekspor EQ...", ExportDialog, false);
             separator();
@@ -648,6 +649,63 @@ namespace EqWin
             Apply();
         }
 
+        // Unduhan hanya terjadi atas permintaan pengguna; indeks disimpan agar pencarian berikutnya tanpa internet.
+        static string Fetch(string url)
+        {
+            System.Net.ServicePointManager.SecurityProtocol |= (System.Net.SecurityProtocolType)3072; // TLS 1.2
+            using (var web = new System.Net.WebClient { Encoding = System.Text.Encoding.UTF8 }) return web.DownloadString(url);
+        }
+
+        void AutoEqSearch(Control anchor)
+        {
+            var query = Dialogs.Ask(this, "Cari profil AutoEq (misal: HD 650)", "");
+            if (string.IsNullOrEmpty(query)) return;
+            var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EqWin", "autoeq-index.md");
+            Cursor = Cursors.WaitCursor;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string index = null, error = null;
+                try
+                {
+                    if (File.Exists(cache) && (DateTime.UtcNow - File.GetLastWriteTimeUtc(cache)).TotalDays < 30) index = File.ReadAllText(cache);
+                    else
+                    {
+                        try { index = Fetch(AutoEq.IndexUrl); Directory.CreateDirectory(Path.GetDirectoryName(cache)); File.WriteAllText(cache, index); }
+                        catch (System.Net.WebException) { if (File.Exists(cache)) index = File.ReadAllText(cache); else throw; }
+                    }
+                }
+                catch (Exception ex) { if (!(ex is System.Net.WebException || ex is IOException || ex is UnauthorizedAccessException)) throw; error = ex.Message; }
+                BeginInvoke((Action)(() =>
+                {
+                    Cursor = Cursors.Default;
+                    if (index == null) { Dialogs.Show(this, "Cari AutoEq", "Tidak bisa mengambil daftar AutoEq: " + error); return; }
+                    var results = AutoEq.Search(index, query, 15);
+                    if (results.Count == 0) { Dialogs.Show(this, "Cari AutoEq", "Tidak ada profil untuk \"" + query + "\"."); return; }
+                    ShowMenu(anchor, results.ConvertAll(r => r.ToString()).ToArray(), -1, n => BeginInvoke((Action)(() => ImportAutoEq(results[n]))));
+                }));
+            });
+        }
+
+        void ImportAutoEq(AutoEq.Item item)
+        {
+            Cursor = Cursors.WaitCursor;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string text = null, error = null;
+                try { text = Fetch(item.Url); }
+                catch (System.Net.WebException ex) { error = ex.Message; }
+                BeginInvoke((Action)(() =>
+                {
+                    Cursor = Cursors.Default;
+                    int skipped;
+                    var bands = text == null ? new List<Band>() : ApoText.Parse(text, out skipped);
+                    if (bands.Count == 0) { Dialogs.Show(this, "Cari AutoEq", "Profil " + item.Name + " tidak bisa diambil" + (error != null ? ": " + error : ".")); return; }
+                    if (store.Settings.Parametric.Count > 0 && Dialogs.Show(this, "Cari AutoEq", "Band Expert yang ada akan diganti oleh " + item.Name + ".", "Ganti", "Batal") != 0) return;
+                    Import(bands);
+                }));
+            });
+        }
+
         void ImportDialog()
         {
             using (var open = new OpenFileDialog { Filter = "Berkas EQ (*.txt)|*.txt|Semua berkas|*.*", Title = "Impor EQ" })
@@ -657,10 +715,18 @@ namespace EqWin
                 {
                     if (new FileInfo(open.FileName).Length > 1000000) throw new IOException("Berkas terlalu besar untuk berkas EQ.");
                     int skipped;
-                    var bands = ApoText.Parse(File.ReadAllText(open.FileName), out skipped);
+                    var text = File.ReadAllText(open.FileName);
+                    var bands = ApoText.Parse(text, out skipped);
                     if (bands.Count == 0)
                     {
-                        Dialogs.Show(this, "Impor EQ", "Tidak ada filter yang bisa dipakai. EqWin membaca format ParametricEQ (baris \"Filter ...\"), bukan GraphicEQ.");
+                        var graphic = ApoText.ParseGraphic(text);
+                        if (graphic == null)
+                        {
+                            Dialogs.Show(this, "Impor EQ", "Tidak ada filter yang bisa dipakai. EqWin membaca baris \"Filter ...\" (ParametricEQ) dan \"GraphicEQ: ...\".");
+                            return;
+                        }
+                        ImportGraphic(graphic);
+                        Dialogs.Show(this, "Impor EQ", "GraphicEQ dicuplik ke 10 band mode Advanced, jadi detail di antara band hilang.");
                         return;
                     }
                     if (store.Settings.Parametric.Count > 0 && Dialogs.Show(this, "Impor EQ", "Band Expert yang ada akan diganti.", "Ganti", "Batal") != 0) return;
@@ -673,6 +739,15 @@ namespace EqWin
                     Dialogs.Show(this, "Gagal mengimpor", ex.Message);
                 }
             }
+        }
+
+        public void ImportGraphic(double[] gains)
+        {
+            store.Settings.Mode = EqMode.Advanced;
+            store.Settings.Advanced = gains;
+            presetName = "";
+            LoadIntoUi();
+            Apply();
         }
 
         public void Import(List<Band> bands)
