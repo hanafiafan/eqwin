@@ -517,13 +517,12 @@ namespace EqWin
 
         Preset Find(string name)
         {
-            return store.Presets.Find(p => p.Mode == store.Settings.Mode && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+            return store.PresetsFor(store.Settings.Mode).Find(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
         }
 
         void PickPreset()
         {
-            var names = store.Presets.FindAll(p => p.Mode == store.Settings.Mode).ConvertAll(p => p.Name).ToArray();
-            if (names.Length == 0) { ShowMenu(preset, new[] { "Belum ada preset. Klik + untuk menyimpan." }, -1, n => { }); return; }
+            var names = store.PresetsFor(store.Settings.Mode).ConvertAll(p => p.Name).ToArray();
             ShowMenu(preset, names, Array.IndexOf(names, presetName), n => ApplyPreset(names[n]));
         }
 
@@ -545,6 +544,7 @@ namespace EqWin
         {
             var p = Find(presetName);
             if (p == null) return;
+            if (!store.Presets.Contains(p)) { MessageBox.Show(this, "Preset bawaan tidak bisa dihapus.", "EqWin"); return; }
             if (MessageBox.Show(this, "Hapus preset \"" + p.Name + "\"?", "EqWin", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
             store.Presets.Remove(p);
             presetName = "";

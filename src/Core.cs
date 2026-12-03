@@ -89,11 +89,83 @@ namespace EqWin
             if (s.DeviceGuid == null) s.DeviceGuid = "";
         }
 
+        // Preset bawaan lalu preset pengguna. Nama yang sama: milik pengguna yang dipakai.
+        public List<Preset> PresetsFor(EqMode mode)
+        {
+            var own = Presets.FindAll(p => p.Mode == mode);
+            var list = BuiltinPresets.For(mode).FindAll(b => !own.Exists(p => string.Equals(p.Name, b.Name, StringComparison.OrdinalIgnoreCase)));
+            list.AddRange(own);
+            return list;
+        }
+
         public static double[] Fit(double[] a, int n)
         {
             var r = new double[n];
             if (a != null) Array.Copy(a, r, Math.Min(n, a.Length));
             return r;
+        }
+    }
+
+    // Preset bawaan. Tidak disimpan ke settings.json.
+    public static class BuiltinPresets
+    {
+        static Preset G(EqMode mode, string name, params double[] gains) { return new Preset { Name = name, Mode = mode, Gains = gains }; }
+        static Preset B(string name, params double[] gains) { return G(EqMode.Basic, name, gains); }
+        static Preset A(string name, params double[] gains) { return G(EqMode.Advanced, name, gains); }
+        static Preset P(string name, params Band[] bands) { return new Preset { Name = name, Mode = EqMode.Parametric, Bands = new List<Band>(bands) }; }
+
+        public static List<Preset> For(EqMode mode)
+        {
+            if (mode == EqMode.Basic) return new List<Preset>
+            {
+                //               bass  mid treble
+                B("Flat",           0,  0,  0),
+                B("Bass Booster",   6,  0,  0),
+                B("Bass Reducer",  -6,  0,  0),
+                B("Treble Booster", 0,  0,  6),
+                B("Treble Reducer", 0,  0, -6),
+                B("Vocal Booster", -2,  4,  1),
+                B("Loudness",       6, -1,  4),
+                B("Rock",           4, -1,  3),
+                B("Pop",           -1,  3,  1),
+                B("Jazz",           3,  0,  2),
+                B("Classical",      2,  0,  2),
+            };
+            if (mode == EqMode.Advanced) return new List<Preset>
+            {
+                //                 32  64 125 250 500  1k  2k  4k  8k 16k
+                A("Flat",           0,  0,  0,  0,  0,  0,  0,  0,  0,  0),
+                A("Acoustic",       4,  4,  3,  1,  2,  1,  3,  3,  3,  2),
+                A("Bass Booster",   6,  5,  4,  2,  1,  0,  0,  0,  0,  0),
+                A("Bass Reducer",  -6, -5, -4, -2, -1,  0,  0,  0,  0,  0),
+                A("Classical",      4,  3,  2,  2, -1, -1,  0,  2,  3,  3),
+                A("Dance",          4,  6,  5,  0,  2,  3,  5,  4,  3,  0),
+                A("Deep",           5,  4,  2,  1,  3,  2,  1, -2, -4, -5),
+                A("Electronic",     4,  4,  1,  0, -2,  2,  1,  2,  4,  5),
+                A("Hip-Hop",        5,  4,  2,  3, -1, -1,  2, -1,  2,  3),
+                A("Jazz",           4,  3,  1,  2, -2, -2,  0,  1,  3,  4),
+                A("Latin",          4,  3,  0,  0, -2, -2, -2,  0,  3,  4),
+                A("Loudness",       6,  4,  0,  0, -2,  0, -1, -4,  5,  1),
+                A("Lounge",        -3, -2, -1,  1,  4,  3,  0, -1,  2,  1),
+                A("Piano",          3,  2,  0,  2,  3,  1,  3,  4,  3,  3),
+                A("Pop",           -2, -1,  0,  2,  4,  4,  2,  0, -1, -2),
+                A("R&B",            3,  7,  5,  1, -2, -1,  2,  3,  3,  4),
+                A("Rock",           5,  4,  3,  1, -1, -1,  1,  2,  4,  5),
+                A("Small Speakers", 5,  4,  4,  3,  1,  0, -1, -2, -3, -4),
+                A("Spoken Word",   -4, -1,  0,  1,  4,  5,  5,  4,  2, -1),
+                A("Treble Booster", 0,  0,  0,  0,  0,  1,  2,  4,  5,  6),
+                A("Treble Reducer", 0,  0,  0,  0,  0, -1, -2, -4, -5, -6),
+                A("Vocal Booster", -2, -3, -3,  1,  4,  4,  3,  2,  0, -2),
+            };
+            return new List<Preset>
+            {
+                P("Bass Hangat", new Band("LSC", 90, 5, 0.7), new Band("PK", 300, -2, 1)),
+                P("Vokal Jernih", new Band("HPQ", 80, 0, 0.7), new Band("PK", 300, -3, 1.2), new Band("PK", 3000, 4, 1)),
+                P("Kurangi Desis (S)", new Band("PK", 7000, -5, 3)),
+                P("Hilangkan Dengung 50 Hz", new Band("NO", 50, 0, 10), new Band("NO", 100, 0, 10)),
+                P("Buang Gemuruh", new Band("HPQ", 40, 0, 0.7)),
+                P("Suara Telepon", new Band("HPQ", 300, 0, 0.7), new Band("LPQ", 3400, 0, 0.7)),
+            };
         }
     }
 

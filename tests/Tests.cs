@@ -98,6 +98,29 @@ static class Tests
         File.WriteAllText(path, "{rusak");
         Check(Store.Load(path).Settings.Volume == 100 && File.Exists(path + ".rusak"), "file rusak dicadangkan");
 
+        foreach (EqMode mode in Enum.GetValues(typeof(EqMode)))
+        {
+            var builtin = BuiltinPresets.For(mode);
+            var names = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool valid = builtin.Count > 0;
+            foreach (var preset in builtin)
+            {
+                valid &= preset.Mode == mode && names.Add(preset.Name);
+                if (mode == EqMode.Parametric)
+                    valid &= preset.Bands.TrueForAll(b => Array.IndexOf(Dsp.Types, b.Type) >= 0 && b.Freq >= 20 && b.Freq <= 20000 && Math.Abs(b.Gain) <= Dsp.MaxGain && b.Q >= 0.1 && b.Q <= 30);
+                else
+                    valid &= preset.Gains.Length == (mode == EqMode.Basic ? 3 : 10) && Array.TrueForAll(preset.Gains, g => Math.Abs(g) <= Dsp.MaxGain);
+            }
+            Check(valid, "preset bawaan valid " + mode);
+        }
+        var mine = new Store();
+        int count = mine.PresetsFor(EqMode.Basic).Count;
+        mine.Presets.Add(new Preset { Name = "rock", Mode = EqMode.Basic, Gains = new[] { 9.0, 9, 9 } });
+        var merged = mine.PresetsFor(EqMode.Basic);
+        Check(merged.Count == count && merged.Find(x => x.Name == "rock").Gains[0] == 9 && !merged.Exists(x => x.Name == "Rock"), "preset pengguna menimpa bawaan bernama sama");
+        mine.Presets.Clear();
+        Check(mine.PresetsFor(EqMode.Basic).Exists(x => x.Name == "Rock"), "bawaan kembali setelah preset pengguna dihapus");
+
         // UI: bangun jendela, render ke gambar, tutup, pastikan konfigurasi tertulis.
         var ui = Path.Combine(dir, "ui");
         Directory.CreateDirectory(ui);

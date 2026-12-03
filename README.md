@@ -26,6 +26,9 @@ Pengaturan dan preset: `%APPDATA%\EqWin\settings.json`.
 Volume 0–200%, balance, EQ Basic (bass/mid/treble), 10 band, parametric, preset,
 pilihan perangkat yang dikenai EQ, grafik respons, pencegah clipping.
 
+Preset bawaan: 11 untuk Basic, 22 untuk Advanced (Flat, Rock, Pop, Jazz, Vocal Booster, dll.),
+6 untuk Expert. Simpan preset sendiri dengan tombol **+**; preset bawaan tidak bisa dihapus.
+
 Volume di atas 100% bisa membuat suara pecah. Naikkan perlahan, terutama saat memakai headphone.
 
 Pencegah clipping hanya mengompensasi EQ, bukan penguatan volume di atas 100%.
