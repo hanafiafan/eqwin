@@ -1,0 +1,14 @@
+﻿CARA PASANG EqWin (Windows 10/11 64-bit)
+
+1. Pastikan speaker/headphone sudah terpasang dan ada suaranya.
+2. Buat System Restore Point.
+3. Jalankan EqWinSetup.exe, setujui izin admin.
+   Jika SmartScreen muncul: More info > Run anyway
+   (installer ini tidak bertanda tangan digital).
+4. Di pemilih perangkat Equalizer APO, centang speaker/headphone Anda.
+5. Restart komputer.
+6. Buka EqWin dari Start Menu, klik Hubungkan.
+
+Copot: Settings > Apps > EqWin. Equalizer APO dicopot terpisah.
+
+Kode sumber Equalizer APO (EqualizerAPO-src-1.4.2.zip) harus disertakan saat membagikan.

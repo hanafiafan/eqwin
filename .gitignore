@@ -1,0 +1,5 @@
+bin/
+dist/
+third_party/EqualizerAPO/*.exe
+third_party/EqualizerAPO/License.txt
+*.tmp

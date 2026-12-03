@@ -1,0 +1,9 @@
+Paket ini menyertakan Equalizer APO 1.4.2 (x64) tanpa perubahan.
+Copyright (C) Jonas Thedering. Lisensi: GNU GPL versi 2 atau lebih baru,
+lihat EqualizerAPO-License.txt.
+
+Kode sumber Equalizer APO 1.4.2:
+https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-src-1.4.2.zip
+Bila membagikan paket ini ke orang lain, sertakan juga file zip sumber tersebut.
+
+EqWin adalah program terpisah dan tidak berafiliasi dengan Equalizer APO maupun eqMac.

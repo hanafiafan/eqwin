@@ -1,0 +1,139 @@
+// Tes logika inti dan UI dasar. Semua file ditulis ke folder sementara.
+using System;
+using System.Globalization;
+using System.IO;
+using System.Threading;
+using System.Windows.Forms;
+using EqWin;
+
+static class Tests
+{
+    static int failed, total;
+
+    static void Check(bool ok, string name)
+    {
+        total++;
+        if (!ok) { failed++; Console.WriteLine("GAGAL: " + name); }
+    }
+
+    static bool Near(double a, double b) { return Math.Abs(a - b) < 0.1; }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        // Locale Indonesia memakai koma desimal; konfigurasi harus tetap memakai titik.
+        Thread.CurrentThread.CurrentCulture = new CultureInfo("id-ID");
+        var dir = Path.Combine(Path.GetTempPath(), "eqwin-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+
+        var s = new Settings();
+        var text = ApoConfig.Build(s);
+        Check(text.Contains("Preamp: 0 dB") && !text.Contains("Filter"), "flat = tanpa filter");
+
+        s.Basic[0] = 6.5;
+        text = ApoConfig.Build(s);
+        Check(text.Contains("Filter 1: ON LSC Fc 100 Hz Gain 6.5 dB Q 0.71"), "filter bass, desimal titik");
+        Check(ApoConfig.PreampDb(s) < -6, "pencegah clipping menurunkan preamp");
+        s.PreventClipping = false;
+        Check(Near(ApoConfig.PreampDb(s), 0), "tanpa pencegah clipping");
+
+        s.Volume = 200;
+        Check(Near(ApoConfig.PreampDb(s), 6.02), "volume 200% = +6 dB");
+        s.Volume = 900;
+        Check(Near(ApoConfig.PreampDb(s), 6.02), "volume dibatasi 200%");
+        s.Volume = 0;
+        Check(Near(ApoConfig.PreampDb(s), -120), "volume 0 = senyap");
+
+        s.Volume = 100; s.Balance = 50;
+        Check(ApoConfig.Build(s).Contains("Channel: L\r\nPreamp: -6.02 dB"), "balance kanan melemahkan kiri");
+        s.Balance = -100;
+        Check(ApoConfig.Build(s).Contains("Channel: R\r\nPreamp: -120 dB"), "balance penuh kiri");
+
+        s.Enabled = false;
+        Check(!ApoConfig.Build(s).Contains("Preamp"), "nonaktif = tidak ada efek");
+
+        Check(Near(Dsp.BandDb(new Band("PK", 1000, 8, 1.41), 1000), 8), "puncak PK");
+        Check(Near(Dsp.BandDb(new Band("LSC", 200, 6, 0.707), 20), 6), "low shelf");
+        Check(Near(Dsp.BandDb(new Band("HSC", 4000, -6, 0.707), 20000), -6), "high shelf");
+        Check(Near(Dsp.BandDb(new Band("LPQ", 1000, 0, 0.707), 1000), -3.01), "low pass -3 dB");
+        Check(Near(Dsp.BandDb(new Band("HPQ", 1000, 0, 0.707), 1000), -3.01), "high pass -3 dB");
+        Check(Dsp.BandDb(new Band("NO", 1000, 0, 10), 1000) < -60, "notch");
+
+        var p = new Settings { Mode = EqMode.Parametric, DeviceGuid = "{11111111-2222-3333-4444-555555555555}" };
+        p.Parametric.Add(new Band("PK", 99999, 99, 0));
+        p.Parametric.Add(new Band("JAHAT\r\nInclude: x", 100, 3, 1));
+        text = ApoConfig.Build(p);
+        Check(text.Contains("Fc 20000 Hz Gain 24 dB Q 0.1"), "nilai dibatasi");
+        Check(!text.Contains("JAHAT") && !text.Contains("Include"), "tipe tidak dikenal dibuang");
+        Check(text.Contains("Device: {11111111-2222-3333-4444-555555555555}") && text.EndsWith("Device: all\r\n"), "pilihan perangkat");
+
+        var main = Path.Combine(dir, "config.txt");
+        File.WriteAllText(main, "Preamp: -6 dB\r\nInclude: example.txt\r\n");
+        Check(ApoConfig.HasOtherActiveLines(dir) && !ApoConfig.IsConnected(dir), "deteksi config lain");
+        ApoConfig.Connect(dir, true);
+        ApoConfig.Connect(dir, true);
+        var lines = File.ReadAllText(main);
+        Check(ApoConfig.IsConnected(dir), "terhubung");
+        Check(lines.Contains(ApoConfig.DisabledPrefix + "Include: example.txt"), "config lama dinonaktifkan, tidak dihapus");
+        Check(lines.IndexOf("Include: eqwin.txt") == lines.LastIndexOf("Include: eqwin.txt"), "Include tidak dobel");
+        Check(File.ReadAllText(main + ".sebelum-eqwin") == "Preamp: -6 dB\r\nInclude: example.txt\r\n", "cadangan utuh");
+
+        File.WriteAllText(Path.Combine(dir, "eqwin.txt"), "x");
+        ApoConfig.Disconnect(dir);
+        Check(File.ReadAllText(main) == "Preamp: -6 dB\r\nInclude: example.txt\r\n", "disconnect memulihkan config");
+        Check(!File.Exists(Path.Combine(dir, "eqwin.txt")), "disconnect menghapus eqwin.txt");
+
+        var path = Path.Combine(dir, "data", "settings.json");
+        var store = new Store();
+        store.Settings.Volume = 150;
+        store.Settings.Advanced[3] = -4.5;
+        store.Settings.Parametric.Add(new Band("PK", 440, 2.5, 3));
+        store.Presets.Add(new Preset { Name = "Uji", Mode = EqMode.Basic, Gains = new[] { 1.0, 2, 3 } });
+        store.Save(path);
+        store.Save(path);
+        var back = Store.Load(path);
+        Check(back.Settings.Volume == 150 && back.Settings.Advanced[3] == -4.5, "simpan/muat pengaturan");
+        Check(back.Settings.Parametric.Count == 1 && back.Settings.Parametric[0].Freq == 440, "simpan/muat band");
+        Check(back.Presets.Count == 1 && back.Presets[0].Gains[2] == 3, "simpan/muat preset");
+        File.WriteAllText(path, "{rusak");
+        Check(Store.Load(path).Settings.Volume == 100 && File.Exists(path + ".rusak"), "file rusak dicadangkan");
+
+        // UI: bangun jendela, render ke gambar, tutup, pastikan konfigurasi tertulis.
+        var ui = Path.Combine(dir, "ui");
+        Directory.CreateDirectory(ui);
+        var demo = new Store();
+        demo.Settings.Mode = EqMode.Advanced;
+        demo.Settings.Advanced = new[] { 6.0, 5, 3, 1, -1, -2, 0, 2, 4, 5 };
+        demo.Settings.Basic = new[] { 4.0, -2, 3 };
+        demo.Save(Path.Combine(ui, "settings.json"));
+        foreach (var mode in new[] { EqMode.Advanced, EqMode.Basic, EqMode.Parametric })
+        {
+            var st = Store.Load(Path.Combine(ui, "settings.json"));
+            st.Settings.Mode = mode;
+            if (mode == EqMode.Parametric && st.Settings.Parametric.Count == 0)
+            {
+                st.Settings.Parametric.Add(new Band("PK", 250, -3.5, 1.4));
+                st.Settings.Parametric.Add(new Band("HSC", 6000, 4, 0.7));
+                st.Settings.Parametric.Add(new Band("PK", 60, 5, 1.2));
+                st.Settings.Parametric.Add(new Band("PK", 2000, 7, 2.5));
+                st.Settings.Parametric.Add(new Band("PK", 900, -5, 2));
+                st.Settings.Parametric.Add(new Band("NO", 12000, 0, 8));
+            }
+            st.Save(Path.Combine(ui, "settings.json"));
+            using (var form = new MainForm(Path.Combine(ui, "settings.json"), ui))
+            {
+                form.Show();
+                Application.DoEvents();
+                Check(form.Width == 1000 && form.Height == 640, "ukuran jendela " + mode + " " + form.Size);
+                if (args.Length > 0) form.Snapshot(Path.Combine(args[0], "eqwin-" + mode + ".png"));
+                form.Close();
+            }
+            Check(File.ReadAllText(Path.Combine(ui, "eqwin.txt")).Contains("Filter 1:"), "UI menulis config " + mode);
+        }
+        Check(Store.Load(Path.Combine(ui, "settings.json")).Settings.Advanced[0] == 6, "UI tidak merusak pengaturan");
+
+        Directory.Delete(dir, true);
+        Console.WriteLine((total - failed) + "/" + total + " tes lulus");
+        return failed == 0 ? 0 : 1;
+    }
+}
