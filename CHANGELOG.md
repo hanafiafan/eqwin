@@ -1,0 +1,42 @@
+# Riwayat versi
+
+## 2.1.0
+
+- Preset bawaan bertambah menjadi 19 (Basic), 33 (Advanced), dan 16 (Expert), dikelompokkan per kategori.
+- Saluran suara: Stereo, Mono, atau Tukar kiri/kanan.
+- Urungkan / Ulangi perubahan EQ.
+- Ganti preset dari ikon tray atau dengan Ctrl+Alt+Home / End.
+
+## 2.0.0
+
+- Gaya visual baru: knob bercincin titik, fader logam, pemilih mode bergeser.
+- Tombol jendela di kanan, ukuran bisa diubah dan dimaksimalkan.
+- Animasi halus, mengikuti pengaturan Windows "Efek animasi".
+- Spektrum dan meter suara langsung.
+
+## 1.5.0
+
+- Grafik lebih besar dengan isian gradasi.
+- Warna aksen: hijau, biru, ungu, oranye.
+
+## 1.4.0
+
+- Ikon tombol, menu, dan dialog bertema gelap; panel perangkat output.
+
+## 1.3.0
+
+- Kartu Status mendiagnosis penyebab suara tidak berubah; suara uji.
+
+## 1.2.0
+
+- Grafik interaktif, impor/ekspor EQ, perbandingan A/B, pintasan global, jalan saat Windows menyala.
+
+## 1.1.0
+
+- Tampilan baru, ikon aplikasi, dukungan skala layar.
+
+## 1.0.0
+
+- Rilis pertama: equalizer di atas Equalizer APO, dengan installer satu paket.
+
+Versi 1.2.0 sampai 2.0.0 tidak punya commit terpisah; semuanya masuk dalam commit 2.1.0.
