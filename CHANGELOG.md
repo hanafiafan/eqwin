@@ -4,6 +4,7 @@
 
 - Impor EQ kini membaca berkas GraphicEQ (dicuplik ke 10 band Advanced).
 - Menu → Cari profil AutoEq (online): cari headphone, pilih, profilnya langsung diimpor ke Expert.
+- Preset: kurva Advanced yang melompat tajam antar band dihaluskan (misalnya Loudness, Dance, R&B, Jazz, Hip-Hop); Suara Telepon dan Radio Lawas lebih meyakinkan (filter lereng curam); preset anti-dengung juga menahan harmonik ketiga.
 - Perbaikan: EqWin dan installer kini memeriksa DLL Equalizer APO, bukan hanya registri; sisa registri setelah APO dicopot tidak lagi dianggap "terpasang".
 - Perbaikan: bilah judul bawaan Windows tidak lagi menimpa header di sebagian peluncuran.
 
