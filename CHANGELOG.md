@@ -1,6 +1,6 @@
 # Riwayat versi
 
-## Belum dirilis
+## 2.2.0
 
 - Impor EQ kini membaca berkas GraphicEQ (dicuplik ke 10 band Advanced).
 - Menu → Cari profil AutoEq (online): cari headphone, pilih, profilnya langsung diimpor ke Expert.
