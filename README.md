@@ -21,7 +21,7 @@
 |---|---|
 | **Tiga mode EQ** | Basic (Bass, Mid, Treble), Advanced (10 band, 32 Hz – 16 kHz), Expert (parametric sampai 31 band) |
 | **Grafik interaktif** | Seret titik langsung di kurva; di Expert bisa menambah, menggeser, dan menghapus band |
-| **68 preset bawaan** | 19 Basic, 33 Advanced, 16 Expert, per kategori; simpan preset sendiri |
+| **69 preset bawaan** | 19 Basic, 34 Advanced, 16 Expert, per kategori; simpan preset sendiri |
 | **Spektrum langsung** | Spektrum di belakang kurva dan meter kiri/kanan dari suara yang sedang diputar |
 | **Suara** | Volume 0–200%, balance, Stereo / Mono / Tukar kiri-kanan, pencegah clipping otomatis |
 | **Perangkat** | Terapkan ke semua perangkat atau satu perangkat; kartu Status menjelaskan bila suara tidak berubah |

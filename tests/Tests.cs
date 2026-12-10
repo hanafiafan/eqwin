@@ -137,7 +137,7 @@ static class Tests
             }
             Check(unique, "tidak ada preset kembar " + mode);
         }
-        Check(BuiltinPresets.For(EqMode.Basic).Count == 19 && BuiltinPresets.For(EqMode.Advanced).Count == 33 && BuiltinPresets.For(EqMode.Parametric).Count == 16,
+        Check(BuiltinPresets.For(EqMode.Basic).Count == 19 && BuiltinPresets.For(EqMode.Advanced).Count == 34 && BuiltinPresets.For(EqMode.Parametric).Count == 16,
               "jumlah preset " + BuiltinPresets.For(EqMode.Basic).Count + "/" + BuiltinPresets.For(EqMode.Advanced).Count + "/" + BuiltinPresets.For(EqMode.Parametric).Count);
 
         var s = new Settings();

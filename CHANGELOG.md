@@ -1,5 +1,9 @@
 # Riwayat versi
 
+## Belum dirilis
+
+- Preset Advanced baru: Classic.
+
 ## 2.2.0
 
 - Impor EQ kini membaca berkas GraphicEQ (dicuplik ke 10 band Advanced).
