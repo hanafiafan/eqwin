@@ -167,6 +167,8 @@ namespace EqWin
             base.OnHandleCreated(e);
             int round = 2;
             DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
+            int border = ColorTranslator.ToWin32(Theme.Line);
+            DwmSetWindowAttribute(Handle, 34, ref border, sizeof(int));
         }
 
         protected override void OnShown(EventArgs e)

@@ -6,7 +6,7 @@
 
 **Equalizer suara sistem untuk Windows.** Satu installer, antarmuka gelap yang bersih, dan Equalizer APO sebagai mesin suaranya.
 
-![Versi](https://img.shields.io/badge/versi-2.2.0-00cd82)
+![Versi](https://img.shields.io/badge/versi-2.2.1-00cd82)
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-0078d4)
 ![Mesin](https://img.shields.io/badge/mesin-Equalizer%20APO%201.4.2-555)
 ![Bahasa](https://img.shields.io/badge/UI-Bahasa%20Indonesia-555)
@@ -128,7 +128,7 @@ third_party/  kode sumber Equalizer APO (syarat GPL)
 
 ## Status pengujian
 
-Versi 2.2.0 lulus 166 tes otomatis (logika, konfigurasi, dan antarmuka). Sudah dicoba di satu laptop Windows 11 dengan
+Versi 2.2.1 lulus 170 tes otomatis (logika, konfigurasi, dan antarmuka). Versi 2.2.0 sudah dicoba di satu laptop Windows 11 dengan
 perangkat audio: installer sampai selesai, efek EQ pada suara, dan spektrum dari suara asli. **Belum diverifikasi:**
 pilihan Tukar kiri-kanan dan beberapa konfigurasi perangkat lain (misalnya Bluetooth selain yang dicoba). Simpan
 Restore Point sebelum mencoba.

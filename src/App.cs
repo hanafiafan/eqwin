@@ -244,9 +244,9 @@ namespace EqWin
             // Sudut membulat Windows 11; di Windows 10 panggilan ini diabaikan.
             int round = 2;
             DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
-            // Tanpa ini DWM kadang menggambar bilah judul bawaan di atas header buatan sendiri.
-            int noFrame = 1;
-            DwmSetWindowAttribute(Handle, 2, ref noFrame, sizeof(int));
+            // Garis tepi 1 px dari Windows 11 bawaannya abu-abu; disamakan dengan garis di dalam aplikasi.
+            int border = ColorTranslator.ToWin32(Theme.Line);
+            DwmSetWindowAttribute(Handle, 34, ref border, sizeof(int));
             SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
         }
 
@@ -276,6 +276,8 @@ namespace EqWin
             if (m.Msg == 0x0312) Hotkey((int)m.WParam);
             // Seluruh jendela menjadi area klien: bingkai ubah-ukuran tidak digambar.
             if (m.Msg == 0x0083 && m.WParam != IntPtr.Zero) { m.Result = IntPtr.Zero; return; }
+            // WM_NCACTIVATE: tanpa -1, Windows menggambar bingkai klasik abu-abu di atas area klien tiap kali fokus berpindah.
+            if (m.Msg == 0x0086) m.LParam = (IntPtr)(-1);
             if (m.Msg == 0x0084)
             {
                 int hit = EdgeAt(PointOf(m.LParam));

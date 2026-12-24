@@ -1,8 +1,9 @@
 # Riwayat versi
 
-## Belum dirilis
+## 2.2.1
 
 - Preset Advanced baru: Classic.
+- Perbaikan: bingkai atau bilah judul abu-abu bawaan Windows tidak lagi muncul saat fokus berpindah; garis tepi jendela dan dialog mengikuti tema.
 
 ## 2.2.0
 

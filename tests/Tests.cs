@@ -236,6 +236,28 @@ static class Tests
     static extern bool ShowWindow(IntPtr window, int command);
 
     // Ubah ukuran, maximize, minimize, dan animasi.
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, int op);
+
+    // Membaca permukaan jendela yang sebenarnya; DrawToBitmap tidak memuat bingkai yang digambar Windows.
+    static bool EdgesClean(Form form)
+    {
+        using (var bmp = new Bitmap(form.Width, form.Height))
+        {
+            using (var from = form.CreateGraphics())
+            using (var to = Graphics.FromImage(bmp))
+            {
+                BitBlt(to.GetHdc(), 0, 0, bmp.Width, bmp.Height, from.GetHdc(), 0, 0, 0x00CC0020);
+                to.ReleaseHdc(); from.ReleaseHdc();
+            }
+            int x = bmp.Width / 2, y = bmp.Height / 2, back = Theme.Back.ToArgb();
+            for (int i = 0; i < 6; i++)
+                if (bmp.GetPixel(x, i).ToArgb() != back || bmp.GetPixel(x, bmp.Height - 1 - i).ToArgb() != back ||
+                    bmp.GetPixel(i, y).ToArgb() != back || bmp.GetPixel(bmp.Width - 1 - i, y).ToArgb() != back) return false;
+            return true;
+        }
+    }
+
     static void Window(string folder, string shots)
     {
         Directory.CreateDirectory(folder);
@@ -258,6 +280,16 @@ static class Tests
             var fader = Named(form, "1kHz");
             int graphWidth = graph.Width, graphHeight = graph.Height, faderHeight = fader.Height;
             Check(form.ClientSize == new Size(1000, 640), "area klien tanpa bingkai " + form.ClientSize);
+            form.Refresh();
+            Check(EdgesClean(form), "tepi jendela berwarna latar");
+            foreach (var active in new[] { 0, 1 })
+            {
+                SendMessage(form.Handle, 0x0086, (IntPtr)active, IntPtr.Zero); // WM_NCACTIVATE
+                Check(EdgesClean(form), "tidak ada bingkai abu-abu saat fokus berubah " + active);
+            }
+            SendMessage(form.Handle, 0x0085, (IntPtr)1, IntPtr.Zero); // WM_NCPAINT
+            form.Text = "EqWin uji";
+            Check(EdgesClean(form), "tidak ada bingkai abu-abu saat bingkai atau judul digambar ulang");
             form.Size = new Size(1300, 800);
             Application.DoEvents();
             Check(graph.Width == graphWidth + 300 && graph.Height > graphHeight && fader.Height > faderHeight, "isi ikut membesar");
